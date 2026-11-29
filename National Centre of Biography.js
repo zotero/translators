@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-29 13:11:20"
+	"lastUpdated": "2026-11-29 13:32:08"
 }
 
 /*
@@ -258,12 +258,42 @@ async function scrape(doc, url) {
 		// volume); the online date is mostly the year the entry was created
 		if (isADB) {
 			let volume = text.volume || {};
-			// ADB print date is stored as YYYY-01-01, i.e. only the year
-			item.date = text.version_year || volume.publish_year
-				|| ZU.strToISO(text.date_published || '').substring(0, 4);
-			item.volume = volume.alias || volume.volume_id;
-			item.publisher = volume.publisher && volume.publisher.publisher_name;
-			item.ISBN = volume.isbn;
+			// Printed entries store only the year, as YYYY-01-01; entries
+			// published online ahead of a forthcoming volume (vol 20) have
+			// their real publication day
+			let published = ZU.strToISO(text.date_published || '');
+			if (/^\d{4}-\d\d-\d\d$/.test(published) && !published.endsWith('-01-01')) {
+				item.date = published;
+			}
+			else {
+				item.date = text.version_year
+					|| (/^\d{4}$/.test(volume.publish_year) ? volume.publish_year : '')
+					|| published.substring(0, 4);
+			}
+			// The volume title names the work and the volume:
+			// "Australian Dictionary of Biography, Volume 9",
+			// "Australian Dictionary of Biography, Supplement",
+			// "Indigenous Australian Dictionary of Biography" (no volume).
+			// Revised entries published online have no volume at all.
+			let volumeTitle = cleanText(volume.title || '');
+			let parts = volumeTitle.match(/^(.+?),\s*(?:volume\s+)?(.+)$/i);
+			if (parts) {
+				item.encyclopediaTitle = parts[1];
+				item.volume = parts[2];
+			}
+			else if (volumeTitle) {
+				item.encyclopediaTitle = volumeTitle;
+			}
+			else if (volume.alias) {
+				item.volume = volume.alias;
+			}
+			// Not yet known for a forthcoming volume
+			if (volume.publisher && volume.publisher.publisher_name) {
+				item.publisher = volume.publisher.publisher_name;
+			}
+			if (volume.isbn) {
+				item.ISBN = volume.isbn;
+			}
 		}
 		else if (itemType == 'newspaperArticle') {
 			item.date = originalDate(pub);
@@ -925,6 +955,173 @@ var testCases = [
 				"publisher": "Melbourne University Press",
 				"url": "https://adb.anu.edu.au/biography/bjelkepetersen-hans-christian-5247",
 				"volume": "7",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/griffin-marion-lucy-mahony-7102",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Marion Lucy Mahony Griffin (1871–1961)",
+				"creators": [
+					{
+						"firstName": "Anna",
+						"lastName": "Rubbo",
+						"creatorType": "author"
+					}
+				],
+				"date": "2025-02-28",
+				"abstractNote": "Marion Lucy Mahony Griffin (1871–1961), architect, artist, and designer, was born on 14 February 1871 at Chicago, Illinois, United States of America, second of five children of Illinois-born Clara Hamilton, née Perkins, teacher, and her Irish-born husband Jeremiah Mahony, poet, journalist, and teacher. Following the October 1871 Great Fire that destroyed one-third of Chicago, the Mahony family left the city to settle in the rural neighbourhood of Hubbard Woods in north-east Winnetka, known for its dramatic ravines and lively Unitarian community. A shy girl with tomboyish ways and a rebellious spirit, Marion attended the local village school and developed a lifelong love of nature.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"url": "https://adb.anu.edu.au/biography/griffin-marion-lucy-mahony-7102",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/griffin-marion-lucy-mahony-7102/text11114",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Marion Lucy Mahony Griffin (1871–1961)",
+				"creators": [
+					{
+						"firstName": "Peter",
+						"lastName": "Harrison",
+						"creatorType": "author"
+					}
+				],
+				"date": "1983",
+				"ISBN": "0522843271",
+				"abstractNote": "Walter Burley Griffin (1876-1937), architect, landscape architect and designer of Canberra, was born on 24 November 1876 at Maywood, near Chicago, United States of America, eldest of four children of George Walter Griffin, insurance agent, and his wife Estelle Melvina, née Burley. Griffin attended high school at Oak Park, graduated B.Sc. from Nathan Ricker's renowned school of architecture at the University of Illinois in 1899 and was admitted as an associate of the American Institute of Architects.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"publisher": "Melbourne University Press",
+				"url": "https://adb.anu.edu.au/biography/griffin-marion-lucy-mahony-7102/text11114",
+				"volume": "9",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/kabirriki-nipper-30061",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Nipper Kabirriki (1910–1987)",
+				"creators": [
+					{
+						"firstName": "Robert",
+						"lastName": "Levitus",
+						"creatorType": "author"
+					}
+				],
+				"date": "2021-01-18",
+				"abstractNote": "Nipper Kabirriki (c. 1910–1987), pastoral worker and research collaborator, was born in about 1910 in a rock shelter on the western Arnhem Land plateau, Northern Territory, to Nakulidj and Maggie Mengkawindi. He had a sister, Judy Mendarlman, and a brother (from a different mother), George Mingum. Kabirriki’s language was Kundjeyhmi and his early years were spent moving widely around the Alligator Rivers region. His own country, Badmardi clan territory, was centred on Deaf Adder Gorge in the west Arnhem escarpment. During the group’s seasonal round, he learned place names in the order in which they were visited, as lines of travel. Kabirriki understood that he had ‘to go all around, every place’ (pers. comm.) from wet season rock shelters on the plateau to billabongs and swamp pockets along lowland creeks. He and his brother saw the first feral water buffalo come into their country; his brother speared it and they ate the meat.",
+				"encyclopediaTitle": "Indigenous Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"url": "https://adb.anu.edu.au/biography/kabirriki-nipper-30061",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/baker-elizabeth-anstice-12782",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Elizabeth Anstice Baker (1849–1914)",
+				"creators": [
+					{
+						"firstName": "Stephen",
+						"lastName": "Downs",
+						"creatorType": "author"
+					}
+				],
+				"date": "2005",
+				"ISBN": "9780522861310",
+				"abstractNote": "Elizabeth Anstice (Bessie) Baker (1849–1914), intellectual and social activist, was born on 24 September 1849 at the family mansion, Morialta, at Magill, South Australia, sixth of eight surviving children of John Baker, an English-born pastoralist and politician, and his wife Isabella Morrison, née Allan, from Scotland. Bessie's older brother was (Sir) Richard Chaffey Baker. She was educated at home and in 1860-63 in Paris. Back in Adelaide she joined in Church of England services with her family, played the organ and taught Sunday School classes. Independently wealthy after her father's death in 1872 she returned to Europe with her mother and sisters in 1876.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"publisher": "Melbourne University Press",
+				"url": "https://adb.anu.edu.au/biography/baker-elizabeth-anstice-12782",
+				"volume": "Supplement",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/davidson-george-madgwick-34557",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "George Madgwick Davidson (1925–1999)",
+				"creators": [
+					{
+						"firstName": "Ross",
+						"lastName": "Holland",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026-10-30",
+				"abstractNote": "George Madgwick Davidson (1925–1999), anaesthetist, was born on 26 July 1925 at Petersham, Sydney, youngest of three children of Brisbane-born Arthur Madgwick Davidson, medical practitioner, and his New South Wales-born wife Marjorie Catherine, née Upton. One of twins, George was born a few minutes after his sister Barbara; he also had two half-siblings from his father’s previous marriage. He was educated at Newington College, becoming dux in 1942. Entering the University of Sydney’s medical school (MB, BS, 1948), he was subsequently appointed junior resident medical officer at Sydney Hospital in 1948 and 1949. He remained as senior resident medical officer the following year, during which his aptitude for anaesthesia was noted by senior consultants in both surgery and anaesthetics. From 1951 to 1953 he was appointed as resident anaesthetist, essentially a training post for the specialty.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"url": "https://adb.anu.edu.au/biography/davidson-george-madgwick-34557",
+				"volume": "20",
 				"attachments": [
 					{
 						"title": "Snapshot",
