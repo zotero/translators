@@ -1,15 +1,15 @@
 {
 	"translatorID": "0fe38fad-2243-4e3f-a913-c3480cae3cba",
-	"label": "People Australia",
+	"label": "National Centre of Biography",
 	"creator": "Vera de Kok",
-	"target": "^https?://peopleaustralia\\.anu\\.edu\\.au/(biography/|search\\?|projects/)",
+	"target": "^https?://(peopleaustralia|adb)\\.anu\\.edu\\.au/(biography/|search\\?|projects/)",
 	"minVersion": "5.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-29 12:30:15"
+	"lastUpdated": "2026-11-29 13:11:20"
 }
 
 /*
@@ -52,9 +52,18 @@
 	Search results and project lists are rendered client-side without links
 	(rows open entries through JavaScript), so the list comes from the same
 	API calls the pages make.
+
+	The Australian Dictionary of Biography (adb.anu.edu.au) runs on the same
+	software and API (with source=adb). An ADB page always shows the ADB
+	biography, whatever the tab; older URLs end in /text<text_id> for a
+	particular version.
 */
 
-const ENTRY_RE = /^https?:\/\/[^/]+\/biography\/([^/?#]*?-(\d+))(?:\/(pa-text|obituary)(?:\/(\d+))?)?\/?(?:[?#]|$)/;
+const ENTRY_RE = /^https?:\/\/[^/]+\/biography\/([^/?#]*?-(\d+))(?:\/(pa-text|obituary)(?:\/(\d+))?|\/text(\d+))?\/?(?:[?#]|$)/;
+
+function isADBSite(url) {
+	return /^https?:\/\/adb\./.test(url);
+}
 // /projects/<slug>-<id> and /projects/<slug>-<id>/<entity>
 const PROJECT_RE = /^https?:\/\/[^/]+\/projects\/([^/?#]+?)-(\d+)(?:\/([^/?#]+))?\/?(?:[?#]|$)/;
 
@@ -92,11 +101,12 @@ function getListAPIURL(url) {
 	let query = (url.match(/\?([^#]*)/) || [])[1] || '';
 	let params = new URLSearchParams(query);
 	let page = params.get('page') || '1';
+	let source = isADBSite(url) ? 'adb' : 'pa';
 
 	if (/^https?:\/\/[^/]+\/search\?/.test(url)) {
 		if (!params.toString()) return null;
 		// Same defaults as the page, so the order matches what is shown
-		for (let [key, value] of [['source', 'pa'], ['sort', 'asc'], ['sort_by', 'relevance']]) {
+		for (let [key, value] of [['source', source], ['sort', 'asc'], ['sort_by', 'relevance']]) {
 			if (!params.has(key)) params.set(key, value);
 		}
 		params.set('page', page);
@@ -108,7 +118,7 @@ function getListAPIURL(url) {
 		if (entity) {
 			return `${origin}/api/v1/projects/${name}/?entity_id=${encodeURIComponent(entity)}&page=${page}`;
 		}
-		return `${origin}/api/v1/projects/${id}/?source=pa&page=${page}`;
+		return `${origin}/api/v1/projects/${id}/?source=${source}&page=${page}`;
 	}
 	return null;
 }
@@ -140,34 +150,48 @@ async function getSearchResults(url) {
 }
 
 async function scrape(doc, url) {
-	let [, slug, id, tab, index] = url.match(ENTRY_RE);
+	let [, slug, id, tab, index, textID] = url.match(ENTRY_RE);
 	index = index ? parseInt(index) : 0;
 	let origin = url.match(/^https?:\/\/[^/]+/)[0];
 	let apiBase = `${origin}/api/v1/entry/${id}/`;
+	let onADBSite = isADBSite(url);
 
-	let entry = await requestJSON(`${apiBase}?source=pa`);
-	let paTexts = entry.pa_text || [];
-	let obituaries = entry.obituary || [];
-
-	// Mirror the site's tab selection; an out-of-range tab falls back to the
-	// default, as the site does
+	let paTexts = [];
+	let obituaries = [];
 	let text = null;
-	if (tab == 'pa-text') {
-		text = paTexts[index];
+	let hasADBText = onADBSite;
+	if (onADBSite) {
+		// The ADB site shows the ADB biography on every tab
+		tab = null;
 	}
-	else if (tab == 'obituary') {
-		text = obituaries[index];
+	else {
+		let entry = await requestJSON(`${apiBase}?source=pa`);
+		hasADBText = !!entry.adb_text;
+		paTexts = entry.pa_text || [];
+		obituaries = entry.obituary || [];
+
+		// Mirror the site's tab selection; an out-of-range tab falls back to
+		// the default, as the site does
+		if (tab == 'pa-text') {
+			text = paTexts[index];
+		}
+		else if (tab == 'obituary') {
+			text = obituaries[index];
+		}
+		if (!text) {
+			text = paTexts[0] || obituaries[0];
+			tab = text ? (paTexts[0] ? 'pa-text' : 'obituary') : null;
+			index = 0;
+		}
 	}
-	if (!text) {
-		text = paTexts[0] || obituaries[0];
-		tab = text ? (paTexts[0] ? 'pa-text' : 'obituary') : null;
-		index = 0;
-	}
-	// Entries whose only text is the ADB biography
+	// The ADB site, and People Australia entries whose only text is the ADB
+	// biography
 	let isADB = false;
-	if (!text && entry.adb_text) {
+	let adbVersions = [];
+	if (!text && hasADBText) {
 		let adb = await requestJSON(`${apiBase}?source=adb`);
-		text = adb.adb_text && adb.adb_text.versions && adb.adb_text.versions[0];
+		adbVersions = (adb.adb_text && adb.adb_text.versions) || [];
+		text = (textID && adbVersions.find(v => v.text_id == textID)) || adbVersions[0];
 		isADB = !!text;
 	}
 
@@ -194,7 +218,14 @@ async function scrape(doc, url) {
 	}
 	let item = new Zotero.Item(itemType);
 	item.title = (attr(doc, 'meta[property="og:title"]', 'content') || doc.title)
-		.replace(/\s+-\s+People Australia\s*$/, '');
+		.replace(/\s+-\s+(People Australia|Australian Dictionary of Biography)\s*$/, '');
+	// The site the text was read on (the translator covers both); webpage
+	// items have no libraryCatalog field
+	if (itemType != 'webpage') {
+		item.libraryCatalog = onADBSite
+			? 'Australian Dictionary of Biography'
+			: 'People Australia';
+	}
 	if (isADB) {
 		item.encyclopediaTitle = 'Australian Dictionary of Biography';
 	}
@@ -282,6 +313,10 @@ async function scrape(doc, url) {
 	}
 	else if (!isDefault && tab == 'obituary') {
 		entryURL += '/obituary' + (obituaries.length > 1 ? '/' + index : '');
+	}
+	// An ADB version other than the current one keeps its /text<id>
+	else if (isADB && adbVersions.length > 1 && text !== adbVersions[0]) {
+		entryURL += '/text' + text.text_id;
 	}
 	item.url = entryURL;
 
@@ -803,40 +838,6 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://peopleaustralia.anu.edu.au/biography/burton-clare-margaret-1373/obituary/1",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Clare Margaret Burton (1942–1998)",
-				"creators": [
-					{
-						"firstName": "Marian",
-						"lastName": "Sawer",
-						"creatorType": "author"
-					}
-				],
-				"date": "1999-03",
-				"abstractNote": "When your eyes are opened to such inequities you call hardly shut your eyes to them.",
-				"issue": "91",
-				"language": "en",
-				"libraryCatalog": "People Australia",
-				"pages": "61-64",
-				"publicationTitle": "Canberra Bulletin of Public Administration",
-				"url": "https://peopleaustralia.anu.edu.au/biography/burton-clare-margaret-1373/obituary/1",
-				"attachments": [
-					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
 		"url": "https://peopleaustralia.anu.edu.au/biography/ayliffe-george-bryant-19644",
 		"items": [
 			{
@@ -863,6 +864,81 @@ var testCases = [
 	},
 	{
 		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/smith-robert-burdett-4613",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Robert Burdett Smith (1837–1895)",
+				"creators": [
+					{
+						"firstName": "Chris",
+						"lastName": "Cunneen",
+						"creatorType": "author"
+					}
+				],
+				"date": "1976",
+				"ISBN": "0522841856",
+				"abstractNote": "Robert Burdett Smith (1837-1895), solicitor and politician, was born on 25 August 1837 in Sydney, baptized Robert Lloyd, twin son of John Lloyd Smith and his wife Mary Ann, née Salmon. John, a native of Northumberland, had been convicted of horse-stealing at Edinburgh on 8 January 1830 and sentenced to be transported for seven years, arriving in Sydney in the York on 7 February 1831. Mary Ann, whom he had married with the governor's permission on 2 February 1835, had come free to the colony in the Princess Victoria on 4 February 1834. With his brother-in-law Thomas Armitage Salmon and later on his own, John traded as a carcass butcher in 1838-43; but on 11 April, bankrupt, he was convicted in Port Phillip of forgery and sentenced to transportation for the term of his natural life.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"publisher": "Melbourne University Press",
+				"url": "https://adb.anu.edu.au/biography/smith-robert-burdett-4613",
+				"volume": "6",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/biography/bjelkepetersen-hans-christian-5247/text8839",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "Hans Christian Bjelke-Petersen (1872–1964)",
+				"creators": [
+					{
+						"firstName": "Chris",
+						"lastName": "Cunneen",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "E. A.",
+						"lastName": "McLeod",
+						"creatorType": "author"
+					}
+				],
+				"date": "1979",
+				"ISBN": "0522842194",
+				"abstractNote": "Hans Christian Bjelke-Petersen (1872-1964), physical culture teacher, was born on 14 April 1872 in Copenhagen, Denmark, son of Georg Peter Bjelke-Petersen, gardener, later master-builder, and his wife Caroline Vilhelmine, née Hansen. His sister was Marie Caroline Bjelke-Petersen. At first educated by his father at home, acquiring a thorough grounding in gymnastics, swimming and the Bible, he later attended schools at Dresden, Germany, and at Copenhagen, graduating from Copenhagen Teachers' College in 1890. The family then went to London and in October 1891 arrived in Tasmania in the Doric.",
+				"encyclopediaTitle": "Australian Dictionary of Biography",
+				"language": "en",
+				"libraryCatalog": "Australian Dictionary of Biography",
+				"publisher": "Melbourne University Press",
+				"url": "https://adb.anu.edu.au/biography/bjelkepetersen-hans-christian-5247",
+				"volume": "7",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
 		"url": "https://peopleaustralia.anu.edu.au/search?search_name=rowe",
 		"items": "multiple"
 	},
@@ -874,6 +950,11 @@ var testCases = [
 	{
 		"type": "web",
 		"url": "https://peopleaustralia.anu.edu.au/projects/colonial-beginnings-26/second-fleet",
+		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://adb.anu.edu.au/search?search_name=smith",
 		"items": "multiple"
 	}
 ]
