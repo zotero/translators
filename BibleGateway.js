@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-27 19:06:20"
+	"lastUpdated": "2026-11-28 06:45:59"
 }
 
 /*
@@ -189,6 +189,14 @@ async function scrape(doc, url = doc.location.href) {
 
 	item.complete();
 }
+
+var exports = {
+	doWeb: doWeb,
+	detectWeb: detectWeb,
+	itemType: false,
+	// activate/deactivate splitting tags in final data cleanup when they contain commas or semicolons
+	splitTags: true,
+};
 
 
 // Todo Handle case of .e.g Genesis 49:10-Exodus 1:12:
