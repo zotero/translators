@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-29 11:28:24"
+	"lastUpdated": "2026-11-30 07:48:28"
 }
 
 /*
@@ -129,8 +129,23 @@ function scrapeArticle(doc, item) {
 		item.issue = issue.match(/\d+/)[0];
 	}
 	if (coverDate) {
-		item.date = coverDate.replace(/\s*-\s*/, '–');
+		item.date = formatCoverDate(coverDate);
 	}
+}
+
+const MONTHS = {
+	jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June',
+	jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December'
+};
+
+// The site shows "Jan - Feb 2016"; the cover says "January/February 2016".
+// Write "January–February 2016": full month names keep Citoid from collapsing
+// the range to a single "2016-02", and CS1 accepts an unspaced en dash
+// (but not a slash) between months.
+function formatCoverDate(coverDate) {
+	return coverDate
+		.replace(/\b([a-z]{3})[a-z]*\.?/gi, (word, abbr) => MONTHS[abbr.toLowerCase()] || word)
+		.replace(/\s*[-–/]\s*/g, '–');
 }
 
 function scrapeWebpage(doc, item) {
@@ -289,7 +304,7 @@ var testCases = [
 						"creatorType": "contributor"
 					}
 				],
-				"date": "Nov–Dec 2026",
+				"date": "November–December 2026",
 				"ISSN": "0113-9967",
 				"abstractNote": "Invasive caulerpa, the seaweed threatening huge swathes of our coastline, can regenerate from fragments too small to see. It can survive in the dark, in the cold, and even out of water. Disagreement about how to fight it runs deep.",
 				"extra": "Section: Science & Environment",
@@ -329,7 +344,7 @@ var testCases = [
 						"creatorType": "contributor"
 					}
 				],
-				"date": "Jan–Feb 2016",
+				"date": "January–February 2016",
 				"ISSN": "0113-9967",
 				"abstractNote": "The planting of Russell lupins as sheep feed in the Canterbury high country is triggering a clash between farming and conservation values.",
 				"extra": "Section: Science & Environment",
