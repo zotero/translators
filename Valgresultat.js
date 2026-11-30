@@ -83,6 +83,9 @@ async function scrape(url) {
 		title += ': ' + area;
 	}
 	item.title = title;
+	// The title is constructed here and the area after the colon matters,
+	// so don't let Zotero derive a short title from the part before it
+	item.shortTitle = '';
 
 	let lastVotes = json.tidspunkt && json.tidspunkt.sisteStemmer;
 	item.date = lastVotes ? lastVotes.split('T')[0] : id.valgaar;
