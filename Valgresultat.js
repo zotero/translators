@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-30 17:12:34"
+	"lastUpdated": "2026-11-30 19:59:55"
 }
 
 /*
@@ -51,8 +51,61 @@ const ELECTIONS = {
 	en: { st: 'Parliamentary election', ko: 'Municipal council election', fy: 'County council election', sa: 'Sami Parliament election' }
 };
 
-// Levels below the municipality get the parent area's name appended
+// Special polling districts. The API names them in Bokmål only (e.g.
+// "Uoppgitt krets"); the site shows its own translated label by number instead
+// (https://valgresultat.no/i18n, categories.*). Before 2025, 0000 holds the
+// advance and special votes.
+const SPECIAL_DISTRICTS = {
+	'0000': 'otherElectionDay',
+	0: 'unspecified',
+	9998: 'otherAdvance',
+	9999: 'countedAfter17'
+};
+const CATEGORIES = {
+	nb: {
+		unspecified: 'Uoppgitt',
+		advanceAndSpecial: 'Forhånds- og særskilte stemmer',
+		otherAdvance: 'Øvrige forhåndsstemmer',
+		otherElectionDay: 'Øvrige valgtingsstemmer',
+		countedAfter17: 'Forhåndsstemmer telt etter kl. 17 dagen etter valgdagen'
+	},
+	nn: {
+		unspecified: 'Uoppgjeven',
+		advanceAndSpecial: 'Førehands- og særskilde røyster',
+		otherAdvance: 'Andre førehandsrøyster',
+		otherElectionDay: 'Andre valtingsrøyster',
+		countedAfter17: 'Førehandsrøyster som er talde opp etter kl. 17 dagen etter valdagen'
+	},
+	se: {
+		unspecified: 'Ii dieđihan',
+		advanceAndSpecial: 'Ovddas- ja erenoamáš jienat',
+		otherAdvance: 'Eará ovdagihtii jienat',
+		otherElectionDay: 'Eará válgadiggejienat',
+		countedAfter17: 'Ovdagihtii jienat lohkkojuvvon maŋŋel dii 1700 válgabeaivvi maŋŋel'
+	},
+	en: {
+		unspecified: 'Unspecified',
+		advanceAndSpecial: 'Advance and special votes',
+		otherAdvance: 'Other advance votes',
+		otherElectionDay: 'Other election day votes',
+		countedAfter17: 'Advance votes counted after 17:00 on the day after election day'
+	}
+};
+
+// API level codes (id.nivaa, the same in every language) below the
+// municipality; these get the parent area's name appended
 const SUB_LEVELS = ['bydel', 'stemmekrets'];
+
+function getAreaName(id, lang) {
+	// Only below the municipality: the country level is nr 0 too
+	if (SUB_LEVELS.includes(id.nivaa) && id.nr in SPECIAL_DISTRICTS) {
+		let key = (id.nr == '0000' && Number(id.valgaar) < 2025)
+			? 'advanceAndSpecial'
+			: SPECIAL_DISTRICTS[id.nr];
+		return CATEGORIES[lang][key];
+	}
+	return id.navn;
+}
 
 // Same order as the site: ?lang= in the URL wins; otherwise the language the
 // app has put on <html lang> (nb-NO, nn-NO, se-NO or en-US) once it has run.
@@ -97,7 +150,7 @@ async function scrape(doc, url) {
 	let item = new Zotero.Item('dataset');
 	let title = ELECTIONS[lang][id.valgtype.toLowerCase()] + ' ' + id.valgaar;
 	if (id.nivaa != 'land') {
-		let area = id.navn;
+		let area = getAreaName(id, lang);
 		if (SUB_LEVELS.includes(id.nivaa) && links.up && links.up.navn) {
 			area += ', ' + links.up.navn;
 		}
@@ -217,6 +270,26 @@ var testCases = [
 				"libraryCatalog": "Valgresultat",
 				"repository": "Valgdirektoratet",
 				"url": "https://valgresultat.no/valg/2023/ko/oslo/oslo/frogner?lang=se",
+				"attachments": [],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://valgresultat.no/valg/2023/ko/troms+romsa/senja/uoppgitt+krets?lang=nn",
+		"items": [
+			{
+				"itemType": "dataset",
+				"title": "Kommunestyreval 2023: Førehands- og særskilde røyster, Senja",
+				"creators": [],
+				"date": "2023-09-13",
+				"language": "nn",
+				"libraryCatalog": "Valgresultat",
+				"repository": "Valgdirektoratet",
+				"url": "https://valgresultat.no/valg/2023/ko/troms+romsa/senja/uoppgitt+krets?lang=nn",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
