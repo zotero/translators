@@ -126,6 +126,26 @@ async function scrape(doc, url) {
 var testCases = [
 	{
 		"type": "web",
+		"url": "https://valgresultat.no/valg/2023/ko/buskerud/%C3%B8vre%20eiker",
+		"items": [
+			{
+				"itemType": "dataset",
+				"title": "Kommunestyrevalg 2023: Øvre Eiker",
+				"creators": [],
+				"date": "2023-09-13",
+				"language": "nb",
+				"libraryCatalog": "Valgresultat",
+				"repository": "Valgdirektoratet",
+				"url": "https://valgresultat.no/valg/2023/ko/buskerud/%C3%B8vre+eiker",
+				"attachments": [],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
 		"url": "https://valgresultat.no/valg/2023/ko/troms%20romsa/senja?lang=nb#partyDistribution",
 		"items": [
 			{
