@@ -41,15 +41,35 @@
 //   page: https://valgresultat.no/valg/2023/ko/troms%20romsa/senja
 //   API:  https://valgresultat.no/api/2023/ko/troms%20romsa/senja
 
+// The site is in Bokmål, Nynorsk, Northern Sámi and English. These are the
+// site's own labels (from https://valgresultat.no/i18n, electionWidget.*).
+// Place names come from the API and are the same in every language.
 const ELECTIONS = {
-	st: 'Stortingsvalget',
-	ko: 'Kommunestyrevalget',
-	fy: 'Fylkestingsvalget',
-	sa: 'Sametingsvalget'
+	nb: { st: 'Stortingsvalg', ko: 'Kommunestyrevalg', fy: 'Fylkestingsvalg', sa: 'Sametingsvalg' },
+	nn: { st: 'Stortingsval', ko: 'Kommunestyreval', fy: 'Fylkestingsval', sa: 'Sametingsval' },
+	se: { st: 'Stuoradiggeválga', ko: 'Suohkanstivraválga', fy: 'Fylkadiggeválga', sa: 'Sámediggeválga' },
+	en: { st: 'Parliamentary election', ko: 'Municipal council election', fy: 'County council election', sa: 'Sami Parliament election' }
 };
 
 // Levels below the municipality get the parent area's name appended
 const SUB_LEVELS = ['bydel', 'stemmekrets'];
+
+// Same order as the site: ?lang= in the URL wins; otherwise the language the
+// app has put on <html lang> (nb-NO, nn-NO, se-NO or en-US) once it has run.
+// The raw shell (what translation-server sees) has a hard-coded lang="en",
+// so only the app's full codes count. The site's default is Bokmål.
+function getLanguage(doc, url) {
+	let m = url.match(/[?&]lang=([a-z]{2})/i);
+	if (m && ELECTIONS[m[1].toLowerCase()]) {
+		return m[1].toLowerCase();
+	}
+	let htmlLang = doc && doc.documentElement && doc.documentElement.lang;
+	m = htmlLang && htmlLang.match(/^(nb|nn|se|en)-(NO|US)$/i);
+	if (m) {
+		return m[1].toLowerCase();
+	}
+	return 'nb';
+}
 
 function detectWeb(doc, url) {
 	if (getApiPath(url)) {
@@ -65,16 +85,17 @@ function getApiPath(url) {
 }
 
 async function doWeb(doc, url) {
-	await scrape(url);
+	await scrape(doc, url);
 }
 
-async function scrape(url) {
+async function scrape(doc, url) {
 	let json = await requestJSON('https://valgresultat.no/api' + getApiPath(url));
 	let id = json.id;
 	let links = json._links || {};
+	let lang = getLanguage(doc, url);
 
 	let item = new Zotero.Item('dataset');
-	let title = (ELECTIONS[id.valgtype.toLowerCase()] || 'Valget') + ' ' + id.valgaar;
+	let title = ELECTIONS[lang][id.valgtype.toLowerCase()] + ' ' + id.valgaar;
 	if (id.nivaa != 'land') {
 		let area = id.navn;
 		if (SUB_LEVELS.includes(id.nivaa) && links.up && links.up.navn) {
@@ -90,10 +111,14 @@ async function scrape(url) {
 	let lastVotes = json.tidspunkt && json.tidspunkt.sisteStemmer;
 	item.date = lastVotes ? lastVotes.split('T')[0] : id.valgaar;
 	item.repository = 'Valgdirektoratet';
-	item.language = 'no';
+	item.language = lang;
 	item.url = (links.self && links.self.hrefNavn)
 		? 'https://valgresultat.no/valg' + links.self.hrefNavn
 		: url.replace(/[?#].*$/, '');
+	// Keep the language with the link, so the page opens in the cited language
+	if (lang != 'nb') {
+		item.url += '?lang=' + lang;
+	}
 	item.complete();
 }
 
@@ -101,14 +126,14 @@ async function scrape(url) {
 var testCases = [
 	{
 		"type": "web",
-		"url": "https://valgresultat.no/valg/2023/ko/troms%20romsa/senja#partyDistribution",
+		"url": "https://valgresultat.no/valg/2023/ko/troms%20romsa/senja?lang=nb#partyDistribution",
 		"items": [
 			{
 				"itemType": "dataset",
-				"title": "Kommunestyrevalget 2023: Senja",
+				"title": "Kommunestyrevalg 2023: Senja",
 				"creators": [],
 				"date": "2023-09-13",
-				"language": "no",
+				"language": "nb",
 				"libraryCatalog": "Valgresultat",
 				"repository": "Valgdirektoratet",
 				"url": "https://valgresultat.no/valg/2023/ko/troms+romsa/senja",
@@ -121,17 +146,17 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://valgresultat.no/valg/2023/fy/vestland#seats",
+		"url": "https://valgresultat.no/valg/2023/fy/vestland?lang=nn#seats",
 		"items": [
 			{
 				"itemType": "dataset",
-				"title": "Fylkestingsvalget 2023: Vestland",
+				"title": "Fylkestingsval 2023: Vestland",
 				"creators": [],
 				"date": "2023-09-15",
-				"language": "no",
+				"language": "nn",
 				"libraryCatalog": "Valgresultat",
 				"repository": "Valgdirektoratet",
-				"url": "https://valgresultat.no/valg/2023/fy/vestland",
+				"url": "https://valgresultat.no/valg/2023/fy/vestland?lang=nn",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
@@ -141,17 +166,17 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://valgresultat.no/valg/2021/st",
+		"url": "https://valgresultat.no/valg/2021/st?lang=en",
 		"items": [
 			{
 				"itemType": "dataset",
-				"title": "Stortingsvalget 2021",
+				"title": "Parliamentary election 2021",
 				"creators": [],
 				"date": "2021-09-21",
-				"language": "no",
+				"language": "en",
 				"libraryCatalog": "Valgresultat",
 				"repository": "Valgdirektoratet",
-				"url": "https://valgresultat.no/valg/2021/st",
+				"url": "https://valgresultat.no/valg/2021/st?lang=en",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
@@ -161,17 +186,17 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://valgresultat.no/valg/2023/ko/oslo/oslo/frogner",
+		"url": "https://valgresultat.no/valg/2023/ko/oslo/oslo/frogner?lang=se",
 		"items": [
 			{
 				"itemType": "dataset",
-				"title": "Kommunestyrevalget 2023: Frogner, Oslo",
+				"title": "Suohkanstivraválga 2023: Frogner, Oslo",
 				"creators": [],
 				"date": "2023-09-13",
-				"language": "no",
+				"language": "se",
 				"libraryCatalog": "Valgresultat",
 				"repository": "Valgdirektoratet",
-				"url": "https://valgresultat.no/valg/2023/ko/oslo/oslo/frogner",
+				"url": "https://valgresultat.no/valg/2023/ko/oslo/oslo/frogner?lang=se",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
