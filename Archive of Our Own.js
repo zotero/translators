@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-10-17 00:00:00"
+	"lastUpdated": "2026-12-02 08:00:00"
 }
 
 /*
@@ -41,6 +41,14 @@ function parseIntWithThousandsDelimCommas(text) {
 	return text.split(',').join();
 }
 
+function renderCommaSeparatedList(arr) {
+	return arr ? arr.reduce((a, b) => [a, b].join(', ')) : '';
+}
+
+function extractContentsFromElems(elems) {
+	return elems.values().map(elem => ZU.trimInternal(elem.textContent)).toArray();
+}
+
 function getCollection(doc, checkOnly) {
 	var items = {};
 	var found = false;
@@ -54,6 +62,43 @@ function getCollection(doc, checkOnly) {
 		items[href] = title;
 	}
 	return found ? items : false;
+}
+
+function parseTagList(node, item, isBlurb) {
+	let ageRating;
+	let categories;
+	if (isBlurb) {
+		// read from icon key
+		ageRating = text(node, '.required-tags span.rating');
+		let categoryElem = text(node, '.required-tags span.category');
+		categories = categoryElem.split(',').map(str => str.trim());
+	}
+	else {
+		ageRating = text(node, 'dd.rating.tags a.tag');
+		let categoryElems = node.querySelectorAll('dd.category.tags a.tag');
+		categories = extractContentsFromElems(categoryElems);
+	}
+	item.setExtra('AO3-Age-Rating', ageRating);
+	item.tags.push('Age Rating: ' + ageRating);
+	item.setExtra('AO3-Categories', renderCommaSeparatedList(categories));
+	item.tags.push(...categories);
+
+	let warningElems = node.querySelectorAll(isBlurb ? 'li.warnings a.tag' : 'dd.warning.tags a.tag');
+	let warnings = extractContentsFromElems(warningElems);
+	item.setExtra('AO3-Warnings', renderCommaSeparatedList(warnings));
+	item.tags.push(...warnings);
+
+	let fandomElems = node.querySelectorAll(isBlurb ? '.fandoms.heading a.tag' : 'dd.fandom.tags a.tag');
+	let fandoms = extractContentsFromElems(fandomElems);
+	item.setExtra('AO3-Derives-From', renderCommaSeparatedList(fandoms));
+	item.tags.push(...fandoms);
+
+	let tagElems = node.querySelectorAll(isBlurb
+		? 'li:is(.characters,.relationships,.freeforms) a.tag'
+		: 'dd:is(.character,.relationship,.freeform).tags a.tag'
+	);
+	let tags = extractContentsFromElems(tagElems);
+	item.tags.push(...tags);
 }
 
 function parseStats(node, item) {
@@ -87,6 +132,8 @@ function parseWorkBlurb(node, item) {
 	}
 
 	parseStats(node, item);
+
+	parseTagList(node, item, true);
 
 	let summaryElems = node.querySelectorAll('blockquote.userstuff.summary > p');
 	item.abstractNote = summaryElems.values()
@@ -137,6 +184,8 @@ function parseWorkMeta(node, item) {
 	}
 
 	parseStats(node, item);
+
+	parseTagList(node, item, false);
 
 	return true;
 }
