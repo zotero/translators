@@ -78,27 +78,23 @@ function parseTagList(node, item, isBlurb) {
 		let categoryElems = node.querySelectorAll('dd.category.tags a.tag');
 		categories = extractContentsFromElems(categoryElems);
 	}
-	item.setExtra('AO3-Age-Rating', ageRating);
-	item.tags.push('Age Rating: ' + ageRating);
-	item.setExtra('AO3-Categories', renderCommaSeparatedList(categories));
-	item.tags.push(...categories);
+	item.setExtra('AO3 Age Rating', ageRating);
+	item.tags.push(...categories.map(str => ({ tag: str })));
 
 	let warningElems = node.querySelectorAll(isBlurb ? 'li.warnings a.tag' : 'dd.warning.tags a.tag');
 	let warnings = extractContentsFromElems(warningElems);
-	item.setExtra('AO3-Warnings', renderCommaSeparatedList(warnings));
-	item.tags.push(...warnings);
+	item.setExtra('AO3 Warnings', renderCommaSeparatedList(warnings));
 
 	let fandomElems = node.querySelectorAll(isBlurb ? '.fandoms.heading a.tag' : 'dd.fandom.tags a.tag');
 	let fandoms = extractContentsFromElems(fandomElems);
-	item.setExtra('AO3-Derives-From', renderCommaSeparatedList(fandoms));
-	item.tags.push(...fandoms);
+	item.tags.push(...fandoms.map(str => ({ tag: str })));
 
 	let tagElems = node.querySelectorAll(isBlurb
 		? 'li:is(.characters,.relationships,.freeforms) a.tag'
 		: 'dd:is(.character,.relationship,.freeform).tags a.tag'
 	);
 	let tags = extractContentsFromElems(tagElems);
-	item.tags.push(...tags);
+	item.tags.push(...tags.map(str => ({ tag: str })));
 }
 
 function parseStats(node, item) {
