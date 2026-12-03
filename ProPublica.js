@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-12 18:45:43"
+	"lastUpdated": "2026-12-03 14:21:00"
 }
 
 /*
@@ -37,10 +37,18 @@
 
 
 function detectWeb(doc, url) {
-	if (/\/article\/[^/]+/.test(url) && attr(doc, 'meta[property="og:type"]', 'content') == 'article') {
+	// WordPress body classes: single-post (article), single-pp_podcast
+	// (podcast episode), archive (topic, series and people pages)
+	let body = doc.body.classList;
+	if (body.contains('single-pp_podcast')) {
+		return 'podcast';
+	}
+	else if (body.contains('single-post') && /\/article\/[^/]+/.test(url)) {
 		return 'newspaperArticle';
 	}
-	else if (getSearchResults(doc, true)) {
+	// Single pages also link to other stories in their sidebars and footers;
+	// those are not a list of results
+	else if (!body.contains('single') && getSearchResults(doc, true)) {
 		return 'multiple';
 	}
 	return false;
@@ -49,11 +57,11 @@ function detectWeb(doc, url) {
 function getSearchResults(doc, checkOnly) {
 	var items = {};
 	var found = false;
-	var rows = doc.querySelectorAll('h2 a[href*="/article/"], h3 a[href*="/article/"]');
+	var rows = doc.querySelectorAll('h2 a[href*="/article/"], h3 a[href*="/article/"], h2 a[href*="/podcast/"], h3 a[href*="/podcast/"]');
 	for (let row of rows) {
 		let href = row.href;
 		let title = ZU.trimInternal(row.textContent);
-		if (!href || !title) continue;
+		if (!href || !title || !/\/(?:article|podcast)\/[^/?#]+/.test(href)) continue;
 		if (checkOnly) return true;
 		found = true;
 		items[href] = title;
@@ -74,10 +82,11 @@ async function doWeb(doc, url) {
 	}
 }
 
-function getCreators(doc) {
+function getCreators(doc, isPodcast) {
 	// parsely-author lists every credited person, including photographers and
 	// graphics editors; the visible byline says which role each one has
-	// ("..., graphics by Chris Alcantara"). Co-publication credits
+	// ("..., graphics by Chris Alcantara"; for podcasts "hosted by Jessica
+	// Lussenhop, with reporting by Jake Pearson"). Co-publication credits
 	// ("Co-published with The Seattle Times") are not people.
 	let byline = ZU.trimInternal(text(doc, '.p-article-meta-1__byline'));
 	let creators = [];
@@ -85,10 +94,71 @@ function getCreators(doc) {
 		let name = ZU.trimInternal(meta.content);
 		if (!name) continue;
 		let before = byline.slice(0, Math.max(byline.indexOf(name), 0));
-		let isContributor = /\b(?:graphics|photography|photos?|illustrations?|video|data|design|animation|maps?|art)\s+by\s+$/i.test(before);
-		creators.push(ZU.cleanAuthor(name, isContributor ? 'contributor' : 'author'));
+		let type;
+		if (isPodcast) {
+			// The reporters are interviewed about their story
+			type = /\bhosted\s+by\s+$/i.test(before) ? 'podcaster' : 'guest';
+		}
+		else {
+			let isContributor = /\b(?:graphics|photography|photos?|illustrations?|video|data|design|animation|maps?|art)\s+by\s+$/i.test(before);
+			type = isContributor ? 'contributor' : 'author';
+		}
+		creators.push(ZU.cleanAuthor(name, type));
+	}
+	let known = new Set(creators.map(c => (c.firstName + ' ' + c.lastName).trim().toLowerCase()));
+	for (let name of getCreditLineNames(doc).concat(getContributorListNames(doc))) {
+		if (known.has(name.toLowerCase())) continue;
+		known.add(name.toLowerCase());
+		creators.push(ZU.cleanAuthor(name, 'contributor'));
 	}
 	return creators;
+}
+
+// The credit line at the end of the article names further contributors, not
+// all of them linked: "Ellis Simani contributed data analysis. Illustrations
+// by Simone Noronha for ProPublica. Design by Allen Tan." or "Sarahbeth Maney
+// of ProPublica and Mike Reicher and Lulu Ramadan of The Seattle Times
+// contributed reporting."
+function getCreditLineNames(doc) {
+	let names = [];
+	let line = ZU.trimInternal(text(doc, '.wp-block-propublica-note--contributor-line'));
+	// Split into sentences, but not after initials ("Jodi S. Cohen")
+	for (let sentence of line.split(/(?<=[a-z]{2}|\))\.\s+/)) {
+		sentence = sentence.replace(/\.$/, '');
+		let list;
+		let match = sentence.match(/^(.+?)\s+contributed\b/);
+		if (match) {
+			list = match[1];
+		}
+		else if ((match = sentence.match(/^[\w\s]+?\bby\s+(.+)$/i))) {
+			list = match[1];
+		}
+		if (!list) continue;
+		for (let name of list.split(/\s*,\s*(?:and\s+)?|\s+and\s+/)) {
+			// "of The Seattle Times", "for ProPublica"
+			name = name.replace(/\s+(?:of|for|from|at)\s+[A-Z].*$/, '').trim();
+			if (name && name.split(/\s+/).length <= 5) {
+				names.push(name);
+			}
+		}
+	}
+	return names;
+}
+
+// Podcast episodes have a "Contributors" list instead: "Producer: Sabby
+// Robinson", "Fact-checking: Darya Marchenkova". Music credits are for the
+// licensed tracks ("Additional music: Epidemic Sound"), not the episode.
+function getContributorListNames(doc) {
+	let names = [];
+	for (let group of doc.querySelectorAll('.wp-block-propublica-contributor-group')) {
+		if (/music/i.test(text(group, '.wp-block-propublica-contributor-group__role'))) continue;
+		for (let profile of group.querySelectorAll('.wp-block-propublica-contributor-profile')) {
+			for (let name of ZU.trimInternal(profile.textContent).split(/\s+and\s+/)) {
+				if (name) names.push(name);
+			}
+		}
+	}
+	return names;
 }
 
 async function scrape(doc, url = doc.location.href) {
@@ -96,25 +166,51 @@ async function scrape(doc, url = doc.location.href) {
 	translator.setTranslator('951c027d-74ac-47d4-a107-9c3069ab7b48'); // Embedded Metadata
 	translator.setDocument(doc);
 
+	let isPodcast = doc.body.classList.contains('single-pp_podcast');
 	translator.setHandler('itemDone', (_obj, item) => {
-		item.itemType = 'newspaperArticle';
-		item.publicationTitle = 'ProPublica';
 		item.language = 'en-US';
 		item.url = attr(doc, 'link[rel="canonical"]', 'href') || url;
-		item.title = attr(doc, 'meta[property="og:title"]', 'content') || item.title;
 		// Local (US Eastern) publication time, with offset
 		let published = attr(doc, 'meta[name="parsely-pub-date"]', 'content')
 			|| attr(doc, 'meta[property="article:published_time"]', 'content');
-		if (published) {
-			item.date = ZU.strToISO(published);
+		let date = published ? ZU.strToISO(published) : item.date;
+		let tags = attr(doc, 'meta[name="parsely-tags"]', 'content').split(',');
+
+		if (isPodcast) {
+			item.itemType = 'podcast';
+			delete item.publicationTitle;
+			delete item.date;
+			// og:title adds a "Podcast: " prefix
+			item.title = ZU.trimInternal(text(doc, 'h1'))
+				|| attr(doc, 'meta[property="og:title"]', 'content').replace(/^Podcast:\s*/, '')
+				|| item.title;
+			let series = tags.find(tag => tag.startsWith('series:'));
+			if (series) {
+				item.seriesTitle = series.slice('series:'.length);
+			}
+			// The podcast item type has no date field; citeproc reads this
+			if (date) {
+				item.extra = (item.extra ? item.extra + '\n' : '') + 'Issued: ' + date;
+			}
 		}
-		let creators = getCreators(doc);
+		else {
+			item.itemType = 'newspaperArticle';
+			item.publicationTitle = 'ProPublica';
+			item.title = attr(doc, 'meta[property="og:title"]', 'content') || item.title;
+			item.date = date;
+		}
+
+		// Podcast pages have no meta description, only the visible dek
+		if (!item.abstractNote) {
+			item.abstractNote = ZU.trimInternal(text(doc, '.p-opener__dek')) || undefined;
+		}
+
+		let creators = getCreators(doc, isPodcast);
 		if (creators.length) {
 			item.creators = creators;
 		}
 		item.tags = [];
-		let tags = attr(doc, 'meta[name="parsely-tags"]', 'content');
-		for (let tag of tags.split(',')) {
+		for (let tag of tags) {
 			if (tag.startsWith('topic:')) {
 				item.tags.push({ tag: tag.slice('topic:'.length) });
 			}
@@ -143,6 +239,26 @@ var testCases = [
 					{
 						"firstName": "Chris",
 						"lastName": "Alcantara",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Ellis",
+						"lastName": "Simani",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Simone",
+						"lastName": "Noronha",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Allen",
+						"lastName": "Tan",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Shoshana",
+						"lastName": "Gordon",
 						"creatorType": "contributor"
 					}
 				],
@@ -180,6 +296,16 @@ var testCases = [
 						"firstName": "Jesse",
 						"lastName": "Coburn",
 						"creatorType": "author"
+					},
+					{
+						"firstName": "Alex",
+						"lastName": "Mierjeski",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Jeff",
+						"lastName": "Ernsthausen",
+						"creatorType": "contributor"
 					}
 				],
 				"date": "2026-08-12",
@@ -340,6 +466,21 @@ var testCases = [
 						"firstName": "Jennifer Smith",
 						"lastName": "Richards",
 						"creatorType": "author"
+					},
+					{
+						"firstName": "Sarahbeth",
+						"lastName": "Maney",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Mike",
+						"lastName": "Reicher",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Lulu",
+						"lastName": "Ramadan",
+						"creatorType": "contributor"
 					}
 				],
 				"date": "2024-07-26",
@@ -363,6 +504,113 @@ var testCases = [
 				"seeAlso": []
 			}
 		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.propublica.org/podcast/sports-gambling-problem-draftkings-experiment",
+		"items": [
+			{
+				"itemType": "podcast",
+				"title": "We Gambled Away $10K on DraftKings … on Purpose",
+				"creators": [
+					{
+						"firstName": "Jessica",
+						"lastName": "Lussenhop",
+						"creatorType": "podcaster"
+					},
+					{
+						"firstName": "Jake",
+						"lastName": "Pearson",
+						"creatorType": "guest"
+					},
+					{
+						"firstName": "Sabby",
+						"lastName": "Robinson",
+						"creatorType": "contributor"
+					}
+				],
+				"abstractNote": "Sports betting apps say they don’t want to profit off of compulsive bettors and that they have guardrails to prevent that. But do they work? Reporter Jake Pearson posed as a problem gambler for 10 weeks to put them to the test.",
+				"extra": "Issued: 2026-11-23",
+				"language": "en-US",
+				"libraryCatalog": "www.propublica.org",
+				"seriesTitle": "Paper Trail",
+				"url": "https://www.propublica.org/podcast/sports-gambling-problem-draftkings-experiment",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [
+					{
+						"tag": "Sports"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.propublica.org/podcast/forever-chemicals-pfas-pfos-3m-secret-kris-hansen",
+		"items": [
+			{
+				"itemType": "podcast",
+				"title": "How the Planet-Altering Disaster of “Forever Chemicals” Was Kept Secret",
+				"creators": [
+					{
+						"firstName": "Jessica",
+						"lastName": "Lussenhop",
+						"creatorType": "podcaster"
+					},
+					{
+						"firstName": "Sharon",
+						"lastName": "Lerner",
+						"creatorType": "guest"
+					},
+					{
+						"firstName": "Gabrielle",
+						"lastName": "Berbey",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Julia",
+						"lastName": "Longoria",
+						"creatorType": "contributor"
+					},
+					{
+						"firstName": "Darya",
+						"lastName": "Marchenkova",
+						"creatorType": "contributor"
+					}
+				],
+				"abstractNote": "3M knew that harmful “forever chemicals” had seeped into people’s blood decades ago and continued making them. A former company scientist helped reporter Sharon Lerner understand how a global environmental crisis was kept under wraps.",
+				"extra": "Issued: 2026-09-03",
+				"language": "en-US",
+				"libraryCatalog": "www.propublica.org",
+				"seriesTitle": "Paper Trail",
+				"url": "https://www.propublica.org/podcast/forever-chemicals-pfas-pfos-3m-secret-kris-hansen",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [
+					{
+						"tag": "Climate and Environment"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.propublica.org/series/paper-trail",
+		"items": "multiple"
 	},
 	{
 		"type": "web",
