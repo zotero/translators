@@ -161,12 +161,34 @@ function getContributorListNames(doc) {
 	return names;
 }
 
+// The page itself does not give the episode length; the Spotify player it
+// embeds does, in milliseconds
+async function getRunningTime(doc) {
+	let episodeID = attr(doc, '.wp-block-propublica-spotify-podcast-player', 'data-episode-id');
+	if (!episodeID) return null;
+	try {
+		let html = await requestText('https://open.spotify.com/embed/episode/' + encodeURIComponent(episodeID));
+		let ms = html.match(/"duration":(\d+)/);
+		if (!ms) return null;
+		let seconds = Math.round(ms[1] / 1000);
+		let pad = n => String(n).padStart(2, '0');
+		let hours = Math.floor(seconds / 3600);
+		let minutes = Math.floor(seconds / 60) % 60;
+		return (hours ? hours + ':' + pad(minutes) : minutes) + ':' + pad(seconds % 60);
+	}
+	catch (e) {
+		Zotero.debug('ProPublica: could not get running time: ' + e);
+		return null;
+	}
+}
+
 async function scrape(doc, url = doc.location.href) {
 	let translator = Zotero.loadTranslator('web');
 	translator.setTranslator('951c027d-74ac-47d4-a107-9c3069ab7b48'); // Embedded Metadata
 	translator.setDocument(doc);
 
 	let isPodcast = doc.body.classList.contains('single-pp_podcast');
+	let runningTime = isPodcast ? await getRunningTime(doc) : null;
 	translator.setHandler('itemDone', (_obj, item) => {
 		item.language = 'en-US';
 		item.url = attr(doc, 'link[rel="canonical"]', 'href') || url;
@@ -175,6 +197,9 @@ async function scrape(doc, url = doc.location.href) {
 			|| attr(doc, 'meta[property="article:published_time"]', 'content');
 		let date = published ? ZU.strToISO(published) : item.date;
 		let tags = attr(doc, 'meta[name="parsely-tags"]', 'content').split(',');
+		// The series label above the headline ("By Faith Alone")
+		let series = tags.find(tag => tag.startsWith('series:'));
+		series = series && series.slice('series:'.length);
 
 		if (isPodcast) {
 			item.itemType = 'podcast';
@@ -184,9 +209,11 @@ async function scrape(doc, url = doc.location.href) {
 			item.title = ZU.trimInternal(text(doc, 'h1'))
 				|| attr(doc, 'meta[property="og:title"]', 'content').replace(/^Podcast:\s*/, '')
 				|| item.title;
-			let series = tags.find(tag => tag.startsWith('series:'));
 			if (series) {
-				item.seriesTitle = series.slice('series:'.length);
+				item.seriesTitle = series;
+			}
+			if (runningTime) {
+				item.runningTime = runningTime;
 			}
 			// The podcast item type has no date field; citeproc reads this
 			if (date) {
@@ -198,6 +225,9 @@ async function scrape(doc, url = doc.location.href) {
 			item.publicationTitle = 'ProPublica';
 			item.title = attr(doc, 'meta[property="og:title"]', 'content') || item.title;
 			item.date = date;
+			if (series) {
+				item.section = series;
+			}
 		}
 
 		// Podcast pages have no meta description, only the visible dek
@@ -267,6 +297,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"section": "The Big Gamble",
 				"url": "https://www.propublica.org/article/draftkings-sports-gambling-problem-vip-fanduel",
 				"attachments": [
 					{
@@ -399,6 +430,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"section": "By Faith Alone",
 				"url": "https://www.propublica.org/article/followers-of-christ-oregon-city-evelyn-marshall-phillips",
 				"attachments": [
 					{
@@ -435,6 +467,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"section": "By Faith Alone",
 				"shortTitle": "Prophecy, Scorn and a Rejection of This World",
 				"url": "https://www.propublica.org/article/walter-white-faith-healing-oregon",
 				"attachments": [
@@ -488,6 +521,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"section": "Inside Shrub Oak",
 				"url": "https://www.propublica.org/article/shrub-oak-international-school-lawsuit-washington-state-autism",
 				"attachments": [
 					{
@@ -533,6 +567,7 @@ var testCases = [
 				"extra": "Issued: 2026-11-23",
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
+				"runningTime": "49:29",
 				"seriesTitle": "Paper Trail",
 				"url": "https://www.propublica.org/podcast/sports-gambling-problem-draftkings-experiment",
 				"attachments": [
@@ -589,6 +624,7 @@ var testCases = [
 				"extra": "Issued: 2026-09-03",
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
+				"runningTime": "46:31",
 				"seriesTitle": "Paper Trail",
 				"url": "https://www.propublica.org/podcast/forever-chemicals-pfas-pfos-3m-secret-kris-hansen",
 				"attachments": [
