@@ -230,6 +230,13 @@ async function scrape(doc, url = doc.location.href) {
 			}
 		}
 
+		// The story's "Republish" box: "Creative Commons License (CC BY-NC-ND 3.0)"
+		let license = doc.querySelector('.wp-block-propublica-republish-link__modal-license a[rel="license"], a[rel="license"][href*="creativecommons.org"]');
+		if (license) {
+			let name = ZU.trimInternal(license.textContent).match(/\((CC [^)]+)\)/);
+			item.rights = name ? name[1] : license.href;
+		}
+
 		// Podcast pages have no meta description, only the visible dek
 		if (!item.abstractNote) {
 			item.abstractNote = ZU.trimInternal(text(doc, '.p-opener__dek')) || undefined;
@@ -297,6 +304,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"section": "The Big Gamble",
 				"url": "https://www.propublica.org/article/draftkings-sports-gambling-problem-vip-fanduel",
 				"attachments": [
@@ -344,6 +352,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"shortTitle": "Fiasco in the Factory",
 				"url": "https://www.propublica.org/article/general-dynamics-artillery-factory-failed",
 				"attachments": [
@@ -386,6 +395,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"url": "https://www.propublica.org/article/military-defense-spending-budget-series",
 				"attachments": [
 					{
@@ -430,6 +440,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"section": "By Faith Alone",
 				"url": "https://www.propublica.org/article/followers-of-christ-oregon-city-evelyn-marshall-phillips",
 				"attachments": [
@@ -467,6 +478,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"section": "By Faith Alone",
 				"shortTitle": "Prophecy, Scorn and a Rejection of This World",
 				"url": "https://www.propublica.org/article/walter-white-faith-healing-oregon",
@@ -521,6 +533,7 @@ var testCases = [
 				"language": "en-US",
 				"libraryCatalog": "www.propublica.org",
 				"publicationTitle": "ProPublica",
+				"rights": "CC BY-NC-ND 3.0",
 				"section": "Inside Shrub Oak",
 				"url": "https://www.propublica.org/article/shrub-oak-international-school-lawsuit-washington-state-autism",
 				"attachments": [
