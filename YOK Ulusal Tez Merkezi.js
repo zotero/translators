@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-04 08:16:17"
+	"lastUpdated": "2026-12-04 08:30:15"
 }
 
 /*
@@ -206,5 +206,11 @@ function getThesisType(type) {
 
 /** BEGIN TEST CASES **/
 var testCases = [
+	{
+		"type": "web",
+		"url": "https://tez.yok.gov.tr/UlusalTezMerkezi/tezSorguSonucYeni.jsp",
+		"detectedItemType": false,
+		"items": []
+	}
 ]
 /** END TEST CASES **/
