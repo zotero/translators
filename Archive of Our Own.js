@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-02 19:49:20"
+	"lastUpdated": "2026-12-04 01:08:36"
 }
 
 /*
@@ -169,8 +169,7 @@ function parseWorkMeta(node, item) {
 	let publishedDate = ZU.strToISO(text(node, 'dd.published'));
 	let updatedDate = ZU.strToISO(text(node, 'dd.status')) || publishedDate;
 	item.date = updatedDate;
-	let endDate = updatedDate; //isComplete ? updatedDate : '';
-	let issued = (publishedDate === endDate) ? publishedDate : [publishedDate, endDate].join(' - ');
+	let issued = (publishedDate === updatedDate) ? publishedDate : [publishedDate, updatedDate].join(' / ');
 	item.setExtra('Issued', issued);
 
 	let seriesTitle = ZU.trimInternal(text(node, 'dd.series a[href^="/series/"]'));
