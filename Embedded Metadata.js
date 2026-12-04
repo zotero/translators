@@ -661,7 +661,21 @@ function addOtherMetadata(doc, newItem) {
 			}
 		}
 	}
+	// Extract publication date from JSON-LD
+	if (!newItem.date) {
+		for (let script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+			try {
+				let data = JSON.parse(script.textContent);
+				if (data && data.datePublished) {
+					newItem.date = data.datePublished;
+					break;
+				}
+			}
+			catch (e) {}
+		}
+	}
 }
+
 
 function addLowQualityMetadata(doc, newItem) {
 	// if we don't have a creator, look for byline on the page
@@ -1995,6 +2009,32 @@ var testCases = [
 				"language": "en-US",
 				"shortTitle": "Collections",
 				"url": "https://acoup.blog/2026/04/10/collections-raising-carthaginian-armies-part-i-finding-carthaginians/",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.tagesschau.de/inland/innenpolitik/drohnen-vorfall-forderungen-100.html",
+		"items": [
+			{
+				"itemType": "webpage",
+				"title": "Drohnenvorfall: Bundesregierung macht offenbar Russland verantwortlich",
+				"creators": [],
+				"date": "2026-09-01T12:29:02.690+02:00",
+				"abstractNote": "Wer steckt hinter dem Anschlagsversuch am Flughafen Leipzig/Halle? Die Bundesregierung will heute bekanntgeben, wen sie dafür verantwortlich macht. Mehrere Medien berichten, dass es Hinweise auf eine russische Urheberschaft gebe.",
+				"language": "de",
+				"shortTitle": "Drohnenvorfall",
+				"url": "https://www.tagesschau.de/inland/innenpolitik/drohnen-vorfall-forderungen-100.html",
+				"websiteTitle": "tagesschau.de",
 				"attachments": [
 					{
 						"title": "Snapshot",
