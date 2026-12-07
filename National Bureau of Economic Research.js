@@ -2,14 +2,14 @@
 	"translatorID": "99f958ab-0732-483d-833f-6bd8e42f6277",
 	"label": "National Bureau of Economic Research",
 	"creator": "Michael Berkowitz, Philipp Zumstein, Abe Jellinek",
-	"target": "^https?://(papers\\.|www2?\\.)?nber\\.org/(system/files/)?(papers|s|new|custom|books-and-chapters|chapters)",
+	"target": "^https?://(papers\\.|www2?\\.)?nber\\.org/(system/files/)?(papers|working_papers|s|new|custom|books-and-chapters|chapters)",
 	"minVersion": "3.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-04-04 18:13:34"
+	"lastUpdated": "2026-12-07 19:55:32"
 }
 
 /*
@@ -44,7 +44,7 @@ const preprintType = ZU.fieldIsValidForType('title', 'preprint')
 function detectWeb(doc, url) {
 	if (doc.querySelector('meta[name="citation_title"]')
 		|| (pdfSlugRe.test(url) && url.endsWith('.pdf'))) {
-		if (url.includes('/papers/')) {
+		if (url.includes('/papers/') || url.includes('/working_papers/')) {
 			return preprintType;
 		}
 		else if (url.includes('/books-and-chapters/')) {
@@ -106,7 +106,7 @@ function scrape(doc, url) {
 	else if (url.endsWith('.pdf')) {
 		let catalogSlug = url.match(pdfSlugRe);
 		if (catalogSlug && catalogSlug != url) {
-			catalogSlug = catalogSlug[1];
+			catalogSlug = catalogSlug[1].replace(/^\/working_papers\//, '/papers/');
 			ZU.processDocuments(catalogSlug, doc => scrape(doc, catalogSlug));
 		}
 	}
