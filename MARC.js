@@ -8,7 +8,7 @@
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 1,
-	"lastUpdated": "2025-03-28 15:43:42"
+	"lastUpdated": "2026-12-07 19:53:35"
 }
 
 /*
@@ -562,7 +562,7 @@ record.prototype.translate = function (item) {
 		if (item.itemType == "book" && !item.creators.length) {
 			// some LOC entries have no listed author, but have the author in the person subject field as the first entry
 			var field = this.getFieldSubfields("600");
-			if (field[0]) {
+			if (field[0] && field[0].a) {
 				item.creators.push(Zotero.Utilities.cleanAuthor(field[0].a, "author", true));
 			}
 		}
@@ -1072,6 +1072,31 @@ var testCases = [
 						"note": "The U.S. 2020 Facebook and Instagram Election Study (US 2020 FIES) is a partnership between Meta and academic researchers to understand the impact of Facebook and Instagram on key political attitudes and behaviors during the US 2020 election"
 					}
 				],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "import",
+		"input": "00247nam a2200073   4500008004100000245004400041260003400085600005400119\u001e200101s2020    xxu           000 0 eng d\u001e10\u001faTest book without main entry /\u001fcnobody.\u001e  \u001faNew York :\u001fbPublisher,\u001fc2020.\u001e10\u001ftSome uniform title\u001fxCriticism and interpretation.\u001e\u001d",
+		"items": [
+			{
+				"itemType": "book",
+				"title": "Test book without main entry",
+				"creators": [],
+				"date": "2020",
+				"place": "New York",
+				"publisher": "Publisher",
+				"attachments": [],
+				"tags": [
+					{
+						"tag": "Criticism and interpretation"
+					},
+					{
+						"tag": "Some uniform title"
+					}
+				],
+				"notes": [],
 				"seeAlso": []
 			}
 		]
