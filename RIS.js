@@ -17,7 +17,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 3,
-	"lastUpdated": "2026-01-05 18:52:35"
+	"lastUpdated": "2026-12-07 19:58:10"
 }
 
 /*
@@ -1275,6 +1275,22 @@ var CitaviCleaner = new function () {
 };
 
 /**
+ * @singleton Deals with some Embase specific nuances
+ */
+var EmbaseCleaner = new function () {
+	this.cleanTags = function (entry) {
+		if (!entry.tags.DB || !entry.tags.M1
+			|| !entry.tags.DB.some(db => /^embase$/i.test(db.value.trim()))) {
+			return;
+		}
+		// Embase puts author affiliations in M1, which we'd otherwise map to issue
+		for (let i = entry.tags.M1.length - 1; i >= 0; i--) {
+			TagCleaner.changeTag(entry, entry.indexOf(entry.tags.M1[i]), ['AD']);
+		}
+	};
+};
+
+/**
  * Returns false and fails to process if the provided tag is deprecated and
  * allowDeprecated is false.
  */
@@ -1881,6 +1897,7 @@ function importNext(resolve, reject) {
 			ProCiteCleaner.cleanTags(entry, item); //clean up ProCite "tags"
 			EndNoteCleaner.cleanTags(entry, item); //some tweaks to EndNote export
 			CitaviCleaner.cleanTags(entry, item);
+			EmbaseCleaner.cleanTags(entry, item);
 			
 			var deferredEntries = [];
 		
@@ -7283,6 +7300,50 @@ var testCases = [
 						"tag": "Tag"
 					}
 				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "import",
+		"input": "TY  - JOUR\nM3  - Article\nY1  - 2024\nVL  - 30\nSN  - 2352-3441\nJF  - Arthroplasty Today\nJO  - Arthroplast. Today\nU2  - L2035001264\nDB  - Embase\nDO  - 10.1016/j.artd.2024.101496\nA1  - Edelstein, A.\nA1  - Lachance, A.\nA1  - Cush, C.\nA1  - Lutton, J.\nM1  - (Edelstein A.; Lachance A.; Lutton J.) Department of Orthopaedic Surgery, Guthrie Robert Packer Hospital, Sayre, PA, United States\nM1  - (Cush C.) Lewis Katz School of Medicine, Temple University, St. Luke's University Health Network, Bethlehem, PA, United States\nAD  - A. Edelstein, Department of Orthopaedic Surgery, Guthrie Robert Packer Hospital, 1 Guthrie Square, Sayre, PA, United States\nT1  - Conversion of Unicompartmental Knee Arthroplasty to Total Knee Arthroplasty for Cement Allergy\nLA  - English\nER  - ",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Conversion of Unicompartmental Knee Arthroplasty to Total Knee Arthroplasty for Cement Allergy",
+				"creators": [
+					{
+						"lastName": "Edelstein",
+						"firstName": "A.",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Lachance",
+						"firstName": "A.",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Cush",
+						"firstName": "C.",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Lutton",
+						"firstName": "J.",
+						"creatorType": "author"
+					}
+				],
+				"date": "2024",
+				"DOI": "10.1016/j.artd.2024.101496",
+				"ISSN": "2352-3441",
+				"archive": "Embase",
+				"journalAbbreviation": "Arthroplast. Today",
+				"language": "English",
+				"publicationTitle": "Arthroplasty Today",
+				"volume": "30",
+				"attachments": [],
+				"tags": [],
 				"notes": [],
 				"seeAlso": []
 			}
