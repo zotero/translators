@@ -2,14 +2,14 @@
 	"translatorID": "54c3bec7-c1bc-4ffa-b103-53759845b6c4",
 	"label": "Heise",
 	"creator": "optiprime, ApoB-100",
-	"target": "^https?://www\\.heise\\.de/(suche|select)/",
+	"target": "^https?://www\\.heise\\.de/(suche|select|forum)/",
 	"minVersion": "3.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsv",
-	"lastUpdated": "2021-05-27 00:40:31"
+	"lastUpdated": "2026-12-07 20:16:12"
 }
 
 /*
@@ -47,6 +47,12 @@ const magazines = {
 };
 	
 function detectWeb(doc, url) {
+	if (url.includes('/forum/')) {
+		if (doc.querySelector('#thread .first_posting .thread_title')) {
+			return 'forumPost';
+		}
+		return false;
+	}
 	if (url.includes('/select')) {
 		return 'magazineArticle';
 	}
@@ -66,9 +72,33 @@ function doWeb(doc, url) {
 			}
 		});
 	}
+	else if (detectWeb(doc, url) == 'forumPost') {
+		scrapeForumPost(doc);
+	}
 	else {
 		scrape(doc);
 	}
+}
+
+function scrapeForumPost(doc) {
+	let posting = doc.querySelector('#thread .first_posting');
+	let item = new Zotero.Item('forumPost');
+	item.title = ZU.trimInternal(text(posting, '.thread_title'));
+	let author = ZU.trimInternal(text(posting, '.author .pseudonym'));
+	if (author) {
+		item.creators.push({ lastName: author, creatorType: 'author', fieldMode: 1 });
+	}
+	// UTC timestamp
+	item.date = ZU.strToISO(attr(posting, 'time.posting_timestamp', 'data-mysql-beautify-date'));
+	item.forumTitle = ZU.trimInternal(text(doc, '.forum_headline'));
+	item.postType = 'Forenbeitrag';
+	item.language = 'de';
+	item.url = attr(posting, '.thread_title a', 'href') || doc.location.href;
+	item.attachments.push({
+		title: 'Snapshot',
+		document: doc
+	});
+	item.complete();
 }
 
 function getSearchResults(doc, checkOnly) {
@@ -191,6 +221,38 @@ var testCases = [
 						"tag": "Impressum"
 					}
 				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.heise.de/forum/heise-online/Kommentare/Sogar-Chatverlaeufe-KI-Anbieter-geben-Daten-ihrer-Nutzer-weiter/Re-Perversion-der-Werbebranche/posting-46668804/show/",
+		"items": [
+			{
+				"itemType": "forumPost",
+				"title": "Re: Perversion der Werbebranche",
+				"creators": [
+					{
+						"lastName": "Axel M",
+						"creatorType": "author",
+						"fieldMode": 1
+					}
+				],
+				"date": "2026-10-07",
+				"forumTitle": "Sogar Chatverläufe: KI-Anbieter geben Daten ihrer Nutzer weiter",
+				"language": "de",
+				"postType": "Forenbeitrag",
+				"shortTitle": "Re",
+				"url": "https://www.heise.de/forum/heise-online/Kommentare/Sogar-Chatverlaeufe-KI-Anbieter-geben-Daten-ihrer-Nutzer-weiter/Re-Perversion-der-Werbebranche/posting-46668804/show/",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
 				"notes": [],
 				"seeAlso": []
 			}
