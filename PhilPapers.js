@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2025-08-19 15:22:16"
+	"lastUpdated": "2026-12-07 20:14:17"
 }
 
 /*
@@ -69,7 +69,7 @@ async function doWeb(doc, url) {
 		let items = await Zotero.selectItems(getSearchResults(doc, false));
 		if (!items) return;
 		for (let url of Object.keys(items)) {
-			await scrape(await requestDocument(url));
+			await scrape(await requestDocument(url), url);
 		}
 	}
 	else {
@@ -108,6 +108,15 @@ async function scrape(doc, url) {
 				mimeType: 'text/html'
 			});
 		}
+		// Categories, areas, and keywords
+		let seenTags = new Set(item.tags.map(tag => (tag.tag || tag).toLowerCase()));
+		for (let link of doc.querySelectorAll('[itemprop="keywords"] a')) {
+			let tag = ZU.trimInternal(link.textContent);
+			if (tag && !seenTags.has(tag.toLowerCase())) {
+				seenTags.add(tag.toLowerCase());
+				item.tags.push(tag);
+			}
+		}
 		item.libraryCatalog = isPhilArchive ? 'PhilArchive' : 'PhilPapers';
 		item.complete();
 	});
@@ -144,7 +153,29 @@ var testCases = [
 						"mimeType": "text/html"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "Character"
+					},
+					{
+						"tag": "Evidence"
+					},
+					{
+						"tag": "First-Person Authority and Privileged Access"
+					},
+					{
+						"tag": "First-person authority"
+					},
+					{
+						"tag": "Observation"
+					},
+					{
+						"tag": "Philosophy of Mind"
+					},
+					{
+						"tag": "Self-Knowledge"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
@@ -188,7 +219,35 @@ var testCases = [
 						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "Applied Ethics"
+					},
+					{
+						"tag": "Applied Ethics, Misc"
+					},
+					{
+						"tag": "Collective Action"
+					},
+					{
+						"tag": "Ethics and Cognitive Science, Misc"
+					},
+					{
+						"tag": "Moral Psychology, Misc"
+					},
+					{
+						"tag": "Normative Ethics"
+					},
+					{
+						"tag": "Philosophy of Action"
+					},
+					{
+						"tag": "Psychology of Ethics"
+					},
+					{
+						"tag": "Values and Norms"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
@@ -223,7 +282,53 @@ var testCases = [
 						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "Associative Duties"
+					},
+					{
+						"tag": "Moral Phenomena, Misc"
+					},
+					{
+						"tag": "Nonreductionism"
+					},
+					{
+						"tag": "Normative Ethics"
+					},
+					{
+						"tag": "Normative Ethics, Miscellaneous"
+					},
+					{
+						"tag": "Obligation"
+					},
+					{
+						"tag": "Options"
+					},
+					{
+						"tag": "Partiality"
+					},
+					{
+						"tag": "Permissible Partiality"
+					},
+					{
+						"tag": "Prerogatives"
+					},
+					{
+						"tag": "Projects"
+					},
+					{
+						"tag": "Reductionism"
+					},
+					{
+						"tag": "Relationships"
+					},
+					{
+						"tag": "Required Partiality"
+					},
+					{
+						"tag": "Supererogation"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
