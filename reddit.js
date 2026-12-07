@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2025-05-01 14:44:26"
+	"lastUpdated": "2026-12-07 20:16:10"
 }
 
 /*
@@ -43,22 +43,21 @@ function detectWeb(doc, url) {
 function getSearchResults(doc, checkOnly) {
 	var items = {};
 	var found = false;
-	var rows = ZU.xpath(doc, '//a[div/h3]');
+	var rows = doc.querySelectorAll('shreddit-feed shreddit-post, a[data-testid="post-title"]');
 	if (!rows.length) rows = doc.querySelectorAll('.entry');
-	if (!rows.length) rows = doc.querySelectorAll('shreddit-feed shreddit-post');
 	for (let row of rows) {
 		let href, title;
-		// old.reddit.com
+		// Search results
 		if (row.href) {
 			href = row.href;
-			title = ZU.trimInternal(row.textContent);
+			title = row.getAttribute('aria-label') || ZU.trimInternal(row.textContent);
 		}
-		// sh.reddit.com
-		else if (row.hasAttribute('content-href')) {
-			href = row.getAttribute('content-href');
+		// Feeds
+		else if (row.hasAttribute('permalink')) {
+			href = row.getAttribute('permalink');
 			title = row.getAttribute('post-title');
 		}
-		// new.reddit.com
+		// old.reddit.com
 		else {
 			href = attr(row, '.comments', 'href');
 			title = text(row, '.title > a');
@@ -86,60 +85,68 @@ async function doWeb(doc, url) {
 }
 
 async function scrape(doc, url = doc.location.href) {
-	// Always get JSON from old., because the "sh." redesign
-	// doesn't support the .json endpoint
-	let jsonUrl = 'https://old.reddit.com'
-		// Strip trailing slash
-		+ doc.location.pathname.replace(/\/$/, '')
-		+ '.json';
-	let json = await requestJSON(jsonUrl);
-	let commentRegex = /\/r\/[^/]+\/comments\/[a-z\d]+\/[a-z\d_]+\/[a-z\d]+\//i;
-	if (commentRegex.test(url)) {
-		scrapeComment(doc, json);
+	let item = new Zotero.Item("forumPost");
+	let post = doc.querySelector('shreddit-post');
+	let commentID = url.match(/\/comments\/[a-z\d]+\/[^/]+\/([a-z\d]+)(?:[/?#]|$)/i);
+	commentID = commentID && commentID[1];
+	let data;
+	if (post) {
+		let postData = {
+			title: post.getAttribute('post-title'),
+			author: post.getAttribute('author'),
+			date: post.getAttribute('created-timestamp'),
+			permalink: post.getAttribute('permalink'),
+			subreddit: post.getAttribute('subreddit-prefixed-name'),
+		};
+		if (commentID) {
+			let comment = doc.querySelector(`shreddit-comment[thingid="t1_${commentID}"]`);
+			data = {
+				title: ZU.ellipsize(ZU.trimInternal(text(comment, '[slot="comment"]')), 20),
+				author: comment.getAttribute('author'),
+				date: comment.getAttribute('created'),
+				permalink: postData.permalink + commentID + '/',
+				subreddit: postData.subreddit,
+				parentPermalink: postData.permalink,
+			};
+		}
+		else {
+			data = postData;
+		}
 	}
+	// old.reddit.com (requires login, so the JSON endpoint is available)
 	else {
-		scrapePost(doc, json);
+		let json = await requestJSON(doc.location.origin + doc.location.pathname.replace(/\/$/, '') + '.json');
+		let postJSON = json[0].data.children[0].data;
+		let dataJSON = commentID ? json[1].data.children[0].data : postJSON;
+		data = {
+			title: commentID ? ZU.ellipsize(dataJSON.body, 20) : dataJSON.title,
+			author: dataJSON.author,
+			date: new Date(dataJSON.created_utc * 1000).toISOString(),
+			permalink: dataJSON.permalink,
+			subreddit: 'r/' + dataJSON.subreddit,
+			parentPermalink: commentID && postJSON.permalink,
+		};
 	}
-}
 
-function scrapePost(doc, redditJson) {
-	var newItem = new Zotero.Item("forumPost");
-	var redditData = redditJson[0].data.children[0].data;
-	newItem.title = redditData.title;
-	if (redditData.author != '[deleted]') {
-		newItem.creators.push(ZU.cleanAuthor(redditData.author, "author", true));
+	item.title = data.title;
+	if (data.author && data.author != '[deleted]') {
+		item.creators.push(ZU.cleanAuthor(data.author, "author", true));
 	}
-	newItem.url = 'https://www.reddit.com' + redditData.permalink;
-	var postDate = new Date(redditData.created_utc * 1000);
-	newItem.date = postDate.toISOString();
-	newItem.postType = "Reddit Post";
-	newItem.forumTitle = 'r/' + redditData.subreddit;
-	newItem.attachments.push({
+	item.url = 'https://www.reddit.com' + data.permalink;
+	if (data.date) {
+		// e.g. 2020-10-08T18:43:48.611000+0000
+		item.date = new Date(data.date.replace(/\.\d+/, '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toISOString();
+	}
+	item.postType = commentID ? "Reddit Comment" : "Reddit Post";
+	item.forumTitle = data.subreddit;
+	if (data.parentPermalink) {
+		item.extra = 'Post URL: https://www.reddit.com' + data.parentPermalink;
+	}
+	item.attachments.push({
 		title: "Snapshot",
 		document: doc
 	});
-	newItem.complete();
-}
-
-function scrapeComment(doc, redditJson) {
-	var newItem = new Zotero.Item("forumPost");
-	var parentData = redditJson[0].data.children[0].data;
-	var redditData = redditJson[1].data.children[0].data;
-	newItem.title = ZU.ellipsize(redditData.body, 20);
-	if (redditData.author != '[deleted]') {
-		newItem.creators.push(ZU.cleanAuthor(redditData.author, "author", true));
-	}
-	newItem.url = 'https://www.reddit.com' + redditData.permalink;
-	var postDate = new Date(redditData.created_utc * 1000);
-	newItem.date = postDate.toISOString();
-	newItem.postType = "Reddit Comment";
-	newItem.forumTitle = 'r/' + redditData.subreddit;
-	newItem.extra = 'Post URL: https://www.reddit.com' + parentData.permalink;
-	newItem.attachments.push({
-		title: "Snapshot",
-		document: doc
-	});
-	newItem.complete();
+	item.complete();
 }
 
 /** BEGIN TEST CASES **/
@@ -192,10 +199,10 @@ var testCases = [
 				"title": "I use the exact same…",
 				"creators": [],
 				"date": "2020-10-09T20:07:37.000Z",
-				"extra": "Post URL: www.reddit.com/r/zotero/comments/j7ityb/zotero_ipad_bookmarklet_not_working/",
+				"extra": "Post URL: https://www.reddit.com/r/zotero/comments/j7ityb/zotero_ipad_bookmarklet_not_working/",
 				"forumTitle": "r/zotero",
 				"postType": "Reddit Comment",
-				"url": "www.reddit.com/r/zotero/comments/j7ityb/zotero_ipad_bookmarklet_not_working/g88zfcp/",
+				"url": "https://www.reddit.com/r/zotero/comments/j7ityb/zotero_ipad_bookmarklet_not_working/g88zfcp/",
 				"attachments": [
 					{
 						"title": "Snapshot",
