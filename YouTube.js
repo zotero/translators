@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-06-05 16:09:20"
+	"lastUpdated": "2026-12-07 20:16:12"
 }
 
 /*
@@ -215,9 +215,8 @@ function extractYtInitialData(raw) {
 // same URL won't help, so the caller should fall straight back to DOM.
 // Returns { stale: true } when a ytInitialData was found but describes
 // a different video; refetching the canonical URL may yield fresh data.
-// Returns { names: string[] } when fresh data parsed cleanly (names may
-// be empty for single-owner videos).
-function namesFromDoc(doc, expectedVideoId) {
+// Returns { data } when fresh data parsed cleanly.
+function initialDataFromDoc(doc, expectedVideoId) {
 	for (var script of doc.querySelectorAll('script:not([src])')) {
 		var raw = script.textContent;
 		var data = extractYtInitialData(raw);
@@ -226,30 +225,47 @@ function namesFromDoc(doc, expectedVideoId) {
 			Zotero.debug('YouTube: ytInitialData describes a different video (SPA stale)');
 			return { stale: true };
 		}
-		return { names: channelNamesFromData(data) };
+		return { data };
 	}
 	return null;
 }
 
-async function extractCreatorNames(doc, url) {
+// ytInitialData for the watched video, refetching the page if the
+// document's copy is stale. Returns null if unavailable.
+async function getInitialData(doc, url) {
 	var videoId = videoIdFromURL(url);
-	if (!videoId) return [];
+	if (!videoId) return null;
 
-	var result = namesFromDoc(doc, videoId);
-	if (!result) return [];
-	if (!result.stale) return result.names;
+	var result = initialDataFromDoc(doc, videoId);
+	if (!result) return null;
+	if (!result.stale) return result.data;
 
 	try {
 		var fresh = await requestDocument(canonicalWatchURL(url));
-		var refetched = namesFromDoc(fresh, videoId);
-		if (refetched && !refetched.stale) return refetched.names;
+		var refetched = initialDataFromDoc(fresh, videoId);
+		if (refetched && !refetched.stale) return refetched.data;
 		Zotero.debug('YouTube: refetch did not yield matching ytInitialData');
-		return [];
+		return null;
 	}
 	catch (e) {
 		Zotero.debug('YouTube: refetch for ytInitialData failed: ' + e);
-		return [];
+		return null;
 	}
+}
+
+// Full video description. The DOM only contains a truncated snippet
+// until the description is expanded.
+function descriptionFromData(data) {
+	var description = null;
+	walkJson(data, function (node) {
+		if (node.videoSecondaryInfoRenderer) {
+			var attributed = node.videoSecondaryInfoRenderer.attributedDescription;
+			description = attributed && attributed.content;
+			return true;
+		}
+		return false;
+	});
+	return description;
 }
 
 async function scrape(doc, url = doc.location.href) {
@@ -292,7 +308,8 @@ async function scrape(doc, url = doc.location.href) {
 			|| attr(doc, 'ytm-factoid-renderer:last-child > div', 'aria-label') // Mobile if description has been opened
 		) || jsonLD.uploadDate; // Mobile on initial page load
 
-		var creatorNames = await extractCreatorNames(doc, url);
+		var initialData = await getInitialData(doc, url);
+		var creatorNames = initialData ? channelNamesFromData(initialData) : [];
 		if (creatorNames.length) {
 			for (var name of creatorNames) {
 				item.creators.push({ lastName: name, creatorType: "author", fieldMode: 1 });
@@ -310,8 +327,9 @@ async function scrape(doc, url = doc.location.href) {
 				});
 			}
 		}
-		var description = text(doc, '#description .content')
-			|| text(doc, '#description')
+		var description = (initialData && descriptionFromData(initialData))
+			|| text(doc, '#description-inline-expander #expanded yt-attributed-string')
+			|| text(doc, '#description-inline-expander #attributed-snippet-text')
 			|| text(doc, 'ytm-expandable-video-description-body-renderer .collapsed-string-container')
 			|| text(doc, '#snippet span');
 		if (description) {
@@ -398,6 +416,31 @@ var testCases = [
 				"libraryCatalog": "YouTube",
 				"runningTime": "2:32:34",
 				"url": "https://www.youtube.com/watch?v=73Do0OScoOU",
+				"attachments": [],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.youtube.com/watch?v=JG7Uq_JFDzE",
+		"items": [
+			{
+				"itemType": "videoRecording",
+				"title": "How To Use Zotero (A Complete Beginner's Guide)",
+				"creators": [
+					{
+						"lastName": "Steven Bradburn",
+						"creatorType": "author",
+						"fieldMode": 1
+					}
+				],
+				"date": "2021-10-13",
+				"abstractNote": "✉️ Join my newsletter\nhttps://steven-bradburn.beehiiv.com/s...\n\nIn this tutorial, I'm going to show you how to use Zotero. Zotero is a free open-source reference manager. I'll show you everything you need to know about Zotero, especially if you are a beginner.\n\nDownload Zotero https://www.zotero.org/download/\nDownload Zotero Connector https://www.zotero.org/download/conne...\n\nVIDEO CHAPTERS\n00:00 Intro\n00:23 How to download and install Zotero\n01:23 Overview of Zotero\n02:48 Manually adding references to Zotero\n03:38 Adding references with an identifier\n04:54 Adding references with the Zotero Connector\n05:28 How to remove duplicate references\n06:01 How to create collections (folders)\n06:49 How to add tags\n07:46 How to add related references\n08:11 How to add notes\n08:32 How to use Zotero in Microsoft Word\n11:12 How to add/edit citation styles\n12:19 Wrapping up\n\nOTHER REFERENCING TUTORIALS\nHow To Use Mendeley Reference Manager:    • How To Use Mendeley Reference Manager (Com...  \nHow To Use EndNote:    • How To Use EndNote (A Complete Beginner's ...  \n\nHOW I CREATED THIS TUTORIAL (AFFILIATE LINKS)\nScreen recorder & editor https://techsmith.z6rjha.net/c/198849...\nYouTube SEO https://www.tubebuddy.com/SHTeach \nSoftware (Zotero v5)\n\nFOLLOW US \nWebsite https://toptipbio.com/\nFacebook   / toptipbio   \nTwitter   / toptipbio  \n\nAFFILIATE DISCLAIMER\nSome of the above links are affiliate links, meaning I will earn a commission if a sale is made after clicking on the link.",
+				"libraryCatalog": "YouTube",
+				"url": "https://www.youtube.com/watch?v=JG7Uq_JFDzE",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
