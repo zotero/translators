@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-07 16:49:16"
+	"lastUpdated": "2026-12-07 20:01:26"
 }
 
 /*
@@ -31,8 +31,14 @@
  */
 
 function detectWeb(doc, url) {
-	if (url.includes("/pages/search") && getSearchResults(doc, true)) {
-		return "multiple";
+	if (url.includes("/pages/search")) {
+		if (getSearchResults(doc, true)) {
+			return "multiple";
+		}
+		// Results are rendered client-side, and the page is re-rendered when
+		// the number of results per page changes
+		Z.monitorDOMChanges(doc.body);
+		return false;
 	}
 	else if (url.includes("/pages/publications/")) {
 		let docType = doc.querySelector('[data-testid="publication-document-type"]');
