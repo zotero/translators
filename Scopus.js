@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-08-24 18:07:03"
+	"lastUpdated": "2026-12-07 16:49:16"
 }
 
 /*
@@ -35,12 +35,13 @@ function detectWeb(doc, url) {
 		return "multiple";
 	}
 	else if (url.includes("/pages/publications/")) {
-		if (!doc.querySelector(".export-dropdown")) {
-			// If this element never appears, the user isn't logged in, so export will fail
+		let docType = doc.querySelector('[data-testid="publication-document-type"]');
+		if (!docType) {
+			// Page content is rendered client-side
 			Z.monitorDOMChanges(doc.body);
 			return false;
 		}
-		switch (text(doc, '[data-testid="publication-document-type"]').trim()) {
+		switch (docType.textContent.trim()) {
 			case 'Book Chapter':
 				return 'bookSection';
 			case 'Book':
@@ -196,6 +197,11 @@ async function scrape(doc, url) {
 		}
 		if (item.itemType == "book" || item.itemType == "bookSection") {
 			delete item.journalAbbreviation;
+		}
+		// Scopus uses ST for the original-language title
+		if (item.shortTitle && !item.title.toLowerCase().startsWith(item.shortTitle.toLowerCase())) {
+			item.extra = (item.extra ? item.extra + "\n" : "") + "Original Title: " + item.shortTitle;
+			delete item.shortTitle;
 		}
 		if (item.archive == "Scopus") {
 			delete item.archive;
@@ -401,6 +407,81 @@ var testCases = [
 					},
 					{
 						"tag": "Stability"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.scopus.com/pages/publications/105051886057",
+		"defer": true,
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Technological, economic and environmental aspects of the production of sulfate-resistant Portland cement clinker based on the mineral resources of Karakalpakstan",
+				"creators": [
+					{
+						"lastName": "Khadzhiev",
+						"firstName": "Azamat Shamuratovich",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Lei",
+						"firstName": "Wang",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Atabaev",
+						"firstName": "Farrukh Bakhtiyarovich",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Makhsudova",
+						"firstName": "Nozima Djaparxonovna",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Atashev",
+						"firstName": "Elyor Atashevich",
+						"creatorType": "author"
+					}
+				],
+				"date": "2028",
+				"DOI": "10.31643/2028/6445.18",
+				"ISSN": "2224-5243",
+				"abstractNote": "This study focuses on the production of sulfate-resistant Portland cement clinker using local raw materials found in the Aral Sea region of the Republic of Uzbekistan and on its properties. The obtained results highlight the technological, economic, and environmental advantages. The raw material mixtures consisted of limestone, barren sand, kaolin, and iron-containing industrial waste, resulting in a clinker with an optimized oxide composition (LSF = 0.82, SR = 2.15, AP = 0.94). X-ray phase analysis reveals a high content of alite (C3S ≈ 38.6%) and belite (C2S ≈ 41.0%) phases, which ensures high mechanical strength. Low tricalcium aluminate content (tricalcium aluminate < 5%) and sufficient ferrite content (C4AF ≈ 16.2%) increased sulfate resistance and phase dominance. Sulfate resistance tests conducted in accordance with ASTM C1012/C1012M showed that sulfate-resistant Portland cement had the lowest swelling index among samples immersed in a 5% Na2SO4 solution, demonstrating its superior stability compared to conventional Portland cement and mixed cement types. The experimental results demonstrate the feasibility of producing high-quality sulfate-resistant Portland cement clinker using local raw materials and demonstrate its potential for use in the sulfate-rich conditions of the Aral Sea region. From an economic perspective, the use of local raw materials reduces production costs, the need for imports, and increases the competitiveness of the cement industry in our region. From an environmental perspective, the long service life of sulfate-resistant Portland cement and the ability to utilize industrial waste align with the principles of a \"green economy\" and promote waste reduction and sustainable growth. © 2028, Institute of Metallurgy and Ore Beneficiation JSC. All rights reserved.",
+				"extra": "Original Title: Қарақалпақстанның минералдық ресурстары негізінде сульфатқа төзімді портландцемент клинкерін өндірудің технологиялық, экономикалық және экологиялық аспектілері",
+				"issue": "2",
+				"journalAbbreviation": "Kompleksn. ispolz. miner. syra",
+				"language": "English",
+				"libraryCatalog": "Scopus",
+				"pages": "84-94",
+				"publicationTitle": "Kompleksnoe Ispolzovanie Mineralnogo Syra",
+				"volume": "345",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [
+					{
+						"tag": "clinker synthesis"
+					},
+					{
+						"tag": "green economy"
+					},
+					{
+						"tag": "mineral resources"
+					},
+					{
+						"tag": "sulfate resistance"
+					},
+					{
+						"tag": "sustainability of sulfate-resistant Portland cement"
 					}
 				],
 				"notes": [],
