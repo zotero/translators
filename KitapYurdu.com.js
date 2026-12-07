@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-02-08 18:18:10"
+	"lastUpdated": "2026-12-07 20:14:17"
 }
 
 /*
@@ -86,52 +86,66 @@ function localeCapitalizeTitle(name) {
 		.join(' ');
 }
 
+function getBookJSON(doc) {
+	for (let script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+		let json;
+		try {
+			json = JSON.parse(script.textContent);
+		}
+		catch (e) {
+			continue;
+		}
+		let nodes = json['@graph'] || [json];
+		let book = nodes.find(node => node['@type'] == 'Book');
+		if (book) return book;
+	}
+	return null;
+}
+
 function scrape(doc, _url) {
 	var item = new Zotero.Item("book");
-	let json = JSON.parse(text(doc, 'body script[type="application/ld+json"]'));
+	let json = getBookJSON(doc);
 	
 	item.title = ZU.unescapeHTML(json.name);
 	
-	var authors = doc.querySelectorAll('.pr_producers__manufacturer .pr_producers__link');
-	for (var i = 0; i < authors.length; i++) {
-		var creator = cleanCreatorTitles(authors[i].textContent);
+	for (let author of doc.querySelectorAll('.ky-pd-heading__authors a[href*="/yazar/"]')) {
+		let creator = cleanCreatorTitles(author.textContent).replace(/,\s*$/, '');
 		item.creators.push(ZU.cleanAuthor(creator, "author"));
 	}
-
 	
-	var translators = ZU.xpath(doc, '//tr[contains(., "Çevirmen")]');
-	for (let i = 0; i < translators.length; i++) {
-		let creator = cleanCreatorTitles(translators[i].textContent);
-		item.creators.push(ZU.cleanAuthor(creator, "translator"));
+	let attributes = {};
+	for (let attr of doc.querySelectorAll('.ky-pd-attributes__item')) {
+		let label = text(attr, '.ky-pd-attributes__label').replace(/:$/, '');
+		let value = text(attr, '.ky-pd-attributes__value');
+		if (!value) continue;
+		if (label == 'Çevirmen') {
+			item.creators.push(ZU.cleanAuthor(cleanCreatorTitles(value), "translator"));
+		}
+		else if (/^(Editör|Editor|Derleyici)$/.test(label)) {
+			item.creators.push(ZU.cleanAuthor(cleanCreatorTitles(value), "editor"));
+		}
+		else {
+			attributes[label] = value;
+		}
 	}
 	
-	var editors = ZU.xpath(doc, '//tr[contains(., "Editor")]|//tr[contains(., "Derleyici")]');
-	for (let i = 0; i < editors.length; i++) {
-		let creator = cleanCreatorTitles(editors[i].textContent);
-		item.creators.push(ZU.cleanAuthor(creator, "editor"));
-	}
-	
-	var edition = doc.querySelector('[itemprop=bookEdition]');
+	let edition = attributes['Baskı'] || attributes['Baskı Sayısı'];
 	if (edition) {
-		edition = ZU.trimInternal(edition.textContent);
+		edition = edition.split('.')[0];
 		// don't add first edition:
-		if (edition.split('.')[0] != "1") {
-			item.edition = edition.split('.')[0];
+		if (edition != "1") {
+			item.edition = edition;
 		}
 	}
 	
-	var language = ZU.xpathText(doc, '//tr/td[contains(., "Dil")]//following-sibling::td');
-	if (language) {
-		switch (language.trim()) {
-			case "İNGİLİZCE":
-				item.language = "en";
-				break;
-			default:
-				item.language = "tr";
-		}
+	if (attributes.Dil) {
+		item.language = attributes.Dil == "İNGİLİZCE" ? "en" : "tr";
+	}
+	else {
+		item.language = json.inLanguage;
 	}
 	
-	var publisher = json.publisher.name;
+	var publisher = json.publisher && json.publisher.name;
 	if (publisher) {
 		publisher = ZU.trimInternal(publisher);
 		if (item.language == "tr") {
@@ -142,15 +156,12 @@ function scrape(doc, _url) {
 		}
 	}
 	
-	for (let tr of doc.querySelectorAll('.attributes tr')) {
-		if (text(tr, 'td', 0).startsWith('Yayın Tarihi')) {
-			item.date = ZU.strToISO(text(tr, 'td', 1));
-		}
-	}
-	
+	item.date = ZU.strToISO(attributes['Yayın Tarihi'] || '') || json.datePublished;
 	item.ISBN = json.isbn;
-	item.numPages = json.numberOfPages;
-	item.abstractNote = ZU.unescapeHTML(json.description);
+	item.numPages = json.numberOfPages && String(json.numberOfPages);
+	if (json.description) {
+		item.abstractNote = ZU.unescapeHTML(json.description);
+	}
 	
 	item.attachments.push({
 		title: "Snapshot",
@@ -302,7 +313,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "book",
-				"title": "Ekonomi Politikası / Teori ve Türkiye Uygulaması",
+				"title": "Türkiye'den Örneklerle Ekonomi Politikası",
 				"creators": [
 					{
 						"firstName": "Mahfi",
@@ -315,12 +326,12 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "2020-02-18",
-				"ISBN": "9789751415851",
-				"abstractNote": "İlk olarak 2002’de yayımlanan Ekonomi Politikası, bugüne kadar defalarca basıldı. Kitap, üniversitelerde ders kitabı olarak okutuldu, çeşitli mesleklere giriş sınavlarında temel soru kitapları arasında yer aldı. Yalnızca bir ders kitabı olmakla kalmadı, aynı zamanda ekonomi öğrenmek ve izlemek isteyenlerin de elkitabı haline geldi. Bu kez kitap, güncel gelişmeleri de kapsayacak biçimde yeniden yazıldı. Kitap, bu yapısıyla ekonomi ve işletme öğrencileri için olduğu kadar ekonomi konularını merak edenler için de vazgeçilmez bir başvuru kitabı olma özelliği taşıyor.",
+				"date": "2024-06-02",
+				"ISBN": "9789751421562",
+				"abstractNote": "İktisatçı, uzman ve öğrenciler için temel başvuru kitabı 29. baskıda. İlk olarak 2002’de yayımlanan Ekonomi Politikası, bugüne kadar defalarca basıldı. Kitap, üniversitelerde ders kitabı olarak okutuldu, çeşitli mesleklere giriş sınavlarında temel soru kitapları arasında yer aldı. Yalnızca bir ders kitabı olmakla kalmadı, aynı zamanda ekonomi öğrenmek ve izlemek isteyenlerin de el kitabı haline geldi. Bu kez kitap, güncel gelişmeleri de kapsayacak biçimde yeniden yazıldı. Kitabın eski baskılarından birini ellerinde bulunduranlar bu baskıyı alıp o eski kitapla karşılaştırdıklarında ekonomi politikasının nereden nereye geldiğini görebileceklerdir. Kitap, bu yapısıyla öğrenciler için olduğu kadar ekonomi konularını merak edenler için de vazgeçilmez bir başvuru kitabı olma özelliği taşıyor.",
 				"language": "tr",
 				"libraryCatalog": "KitapYurdu.com",
-				"numPages": "344",
+				"numPages": "296",
 				"publisher": "Remzi Kitabevi",
 				"attachments": [
 					{
