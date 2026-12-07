@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-10-16 16:40:43"
+	"lastUpdated": "2026-12-07 16:33:30"
 }
 
 /*
@@ -36,24 +36,45 @@
 */
 
 
-function detectWeb(doc, _url) {
-	if (text(doc, '#mastodon div.detailed-status__wrapper')) {
+function detectWeb(doc, url) {
+	if (doc.getElementById('mastodon') && getStatusID(url)) {
 		return 'forumPost';
 	}
 	return false;
 }
 
-
-async function doWeb(doc, _url) {
-	// We're for now purposefully staying away from multiples as mass-scraping
-	// is discouraged on many Mastodon instances
-	await scrape(doc);
+function getStatusID(url) {
+	return (url.match(/\/@[^/]+\/(\d+)\/?(?:[?#]|$)/) || [])[1];
 }
 
-async function scrape(doc) {
-	var item = new Zotero.Item("forumPost");
-	var post = doc.getElementsByClassName("detailed-status__wrapper")[0];
-	let title = text(post, '.status__content');
+async function doWeb(doc, url) {
+	// We're for now purposefully staying away from multiples as mass-scraping
+	// is discouraged on many Mastodon instances
+	await scrape(doc, url);
+}
+
+async function scrape(doc, url) {
+	// The status ID in the URL is local to the instance we're on, but the
+	// API returns the post's canonical URL on its home instance
+	let status = await requestJSON(`/api/v1/statuses/${getStatusID(url)}`);
+	let item = new Zotero.Item("forumPost");
+
+	let content = new DOMParser().parseFromString(status.content, 'text/html');
+	// Drop "RE: <link>" fallback paragraphs for quote posts
+	for (let quote of content.querySelectorAll('.quote-inline')) {
+		quote.remove();
+	}
+	for (let br of content.querySelectorAll('br')) {
+		br.replaceWith(' ');
+	}
+	let title = [...content.querySelectorAll('body > *')]
+		.map(el => el.textContent.trim())
+		.filter(Boolean)
+		.join(' ') || ZU.trimInternal(content.body.textContent);
+	if (status.spoiler_text) {
+		title = status.spoiler_text + ': ' + title;
+	}
+	title = ZU.trimInternal(title);
 
 	// cut off titles longer than 140 characters
 	if (title.length < 140) {
@@ -61,41 +82,32 @@ async function scrape(doc) {
 	}
 	else {
 		item.title = ZU.ellipsize(title, 140, true);
+		// we'll keep the full text in the abstract in this case
 		item.abstractNote = title;
-		// we'll keep the full text in the abstract in this case;
 	}
 
-	let username = text(post, '.display-name__account');
-	let name = text(post, '.display-name__html');
-	name = ZU.cleanAuthor(name, "author", false);
+	let account = status.account;
+	let username = account.acct;
+	if (!username.includes('@')) {
+		username += '@' + new URL(account.url).host;
+	}
+	// Strip custom emoji shortcodes from display names
+	let displayName = ZU.trimInternal(account.display_name.replace(/:[\w-]+:/g, ''))
+		|| account.username;
+	let name = ZU.cleanAuthor(displayName, "author", false);
 	// add the handle to the first name field
 	if (name.firstName) {
-		name.firstName += " (" + username + ")";
+		name.firstName += " (@" + username + ")";
 	}
 	else { // single field authors
-		name.firstName = "(" + username + ")";
+		name.firstName = "(@" + username + ")";
 	}
-	// Z.debug(name);
 	item.creators.push(name);
-	item.date = ZU.strToISO(text(post, '.detailed-status__datetime'));
-	let posturl = attr(post, 'a.detailed-status__datetime', 'href');
-	// The status ID in the URL is local to the instance we're on, so when
-	// viewing a post from another instance, ask the API for its canonical URL
-	let statusID = (posturl.match(/\/(\d+)\/?$/) || [])[1];
-	if (statusID) {
-		try {
-			let status = await requestJSON(`/api/v1/statuses/${statusID}`);
-			item.url = status.url;
-		}
-		catch (e) {
-			Z.debug(`Couldn't get status ${statusID} from the API: ${e}`);
-		}
-	}
-	if (!item.url) {
-		item.url = "https://" + doc.location.host + posturl;
-	}
+
+	item.date = ZU.strToISO(status.created_at);
+	item.url = status.url;
+	item.language = status.language;
 	item.attachments.push({ document: doc, title: "Snapshot" });
-	item.language = attr(post, '.status__content__text', 'lang');
 	item.forumTitle = "Mastodon";
 	item.type = "Mastodon post";
 	item.complete();
@@ -142,7 +154,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "forumPost",
-				"title": "@Lambo Yeah, both Chicago & APA have standard guidance. Citing a Mastodon Post CMOS FN:2. Lambert Heller (@Lambo), “Since The Chicago Manual…",
+				"title": "@Lambo Yeah, both Chicago & APA have standard guidance. Citing a Mastodon Post CMOS FN: 2. Lambert Heller (@Lambo), “Since The Chicago Manua…",
 				"creators": [
 					{
 						"firstName": "Sebastian (@adam42smith@fediscience.org)",
@@ -151,7 +163,7 @@ var testCases = [
 					}
 				],
 				"date": "2022-12-03",
-				"abstractNote": "@Lambo Yeah, both Chicago & APA have standard guidance. Citing a Mastodon Post CMOS FN:2. Lambert Heller (@Lambo), “Since The Chicago Manual of Style (or similar authorities) are apparently not in the Fediverse yet, who will explain to us how to cite a toot?  Do you have any idea, @adam42smith?,” Mastodon, Dec. 3, 2022, 11:17 a.m., https://scholar.social/@Lambo/109450640339409266",
+				"abstractNote": "@Lambo Yeah, both Chicago & APA have standard guidance. Citing a Mastodon Post CMOS FN: 2. Lambert Heller (@Lambo), “Since The Chicago Manual of Style (or similar authorities) are apparently not in the Fediverse yet, who will explain to us how to cite a toot? Do you have any idea, @adam42smith?,” Mastodon, Dec. 3, 2022, 11:17 a.m., https://scholar.social/@Lambo/109450640339409266",
 				"forumTitle": "Mastodon",
 				"language": "en",
 				"postType": "Mastodon post",
@@ -190,6 +202,37 @@ var testCases = [
 				"language": "de",
 				"postType": "Mastodon post",
 				"url": "https://scholar.social/@Lambo/109450640339409266",
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://mastodon.social/@RonJeffries/117728802233187419",
+		"items": [
+			{
+				"itemType": "forumPost",
+				"title": "This is well-nigh perfect!",
+				"creators": [
+					{
+						"firstName": "Ron (@RonJeffries@mastodon.social)",
+						"lastName": "Jeffries",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026-12-04",
+				"forumTitle": "Mastodon",
+				"language": "en",
+				"postType": "Mastodon post",
+				"url": "https://mastodon.social/@RonJeffries/117728802233187419",
 				"attachments": [
 					{
 						"title": "Snapshot",
