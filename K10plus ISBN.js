@@ -8,7 +8,7 @@
 	"priority": 99,
 	"inRepository": true,
 	"translatorType": 8,
-	"lastUpdated": "2024-10-09 14:20:54"
+	"lastUpdated": "2026-12-07 19:57:31"
 }
 
 /*
@@ -38,72 +38,90 @@ function detectSearch(item) {
 	return !!item.ISBN;
 }
 
-function doSearch(item) {
+async function doSearch(item) {
 	//K10plus is the merged catalog of GBV and SWB
 	//search the ISBN or text over the SRU of K10plus, and take the result it as MARCXML
 	//documentation: https://wiki.k10plus.de/display/K10PLUS/SRU
 	
 	let url;
+	let queryISBN;
 	if (item.ISBN) {
-		var queryISBN = ZU.cleanISBN(item.ISBN);
-		url = "https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb=" + queryISBN + "&maximumRecords=1";
+		queryISBN = ZU.cleanISBN(item.ISBN);
+		// pica.isb also matches ISBNs of related editions (MARC 776), which aren't always
+		// accurate, so fetch several records and keep the first that actually has the ISBN
+		// we're looking for
+		url = "https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb=" + queryISBN + "&maximumRecords=10";
 	}
 	else if (item.query) {
 		url = "https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=" + encodeURIComponent(item.query) + "&maximumRecords=50";
 	}
 	
 	//Z.debug(url);
-	ZU.doGet(url, function (text) {
-		//Z.debug(text);
-		var translator = Zotero.loadTranslator("import");
-		translator.setTranslator("edd87d07-9194-42f8-b2ad-997c4c7deefd");
-		translator.setString(text);
-		translator.setHandler("itemDone", function (obj, item) {
-			// Table of Contents = Inhaltsverzeichnis
-			/* e.g.
-			<datafield tag="856" ind1="4" ind2="2">
-			  <subfield code="u">http://d-nb.info/1054452857/04</subfield>
-			  <subfield code="m">DE-101</subfield>
-			  <subfield code="3">Inhaltsverzeichnis</subfield>
-			</datafield>
-			*/
-			var parser = new DOMParser();
-			var xml = parser.parseFromString(text, "application/xml");
-			var ns = {
-				"marc": "http://www.loc.gov/MARC21/slim"
-			};
-			var tocURL = ZU.xpath(xml, '//marc:datafield[@tag="856"][ marc:subfield[text()="Inhaltsverzeichnis"] ]/marc:subfield[@code="u"]', ns);
-			if (tocURL.length) {
-				//Z.debug(tocURL[0].textContent);
-				let url = tocURL[0].textContent;
-				// Force all PDF URLs to HTTPS -- any domains specified in MARC records likely
-				// support HTTPS (e.g., www.gbv.de and d-nb.info)
-				if (url.startsWith("http://")) {
-					Z.debug(`Forcing HTTPS for ${url}`);
-					url = url.replace(/^http:\/\//, "https://");
-				}
-				item.attachments = [{
-					url,
-					title: "Table of Contents PDF",
-					mimeType: "application/pdf"
-				}];
+	let text = await requestText(url);
+	//Z.debug(text);
+	var translator = Zotero.loadTranslator("import");
+	translator.setTranslator("edd87d07-9194-42f8-b2ad-997c4c7deefd");
+	translator.setString(text);
+	var xml = new DOMParser().parseFromString(text, "application/xml");
+	var ns = {
+		marc: "http://www.loc.gov/MARC21/slim"
+	};
+	let records = ZU.xpath(xml, '//marc:record', ns);
+	let recordIndex = 0;
+	let found = false;
+	translator.setHandler("itemDone", function (obj, item) {
+		let record = records[recordIndex++];
+		if (queryISBN) {
+			if (found) return;
+			let queryISBN13 = ZU.toISBN13(queryISBN);
+			let isbns = (item.ISBN || '').split(' ').map(isbn => ZU.cleanISBN(isbn)).filter(Boolean);
+			if (!isbns.some(isbn => ZU.toISBN13(isbn) == queryISBN13)) {
+				Z.debug(`Skipping record without ISBN ${queryISBN}: ${item.title}`);
+				return;
 			}
-			
-			//delete [u.a.] from place
-			if (item.place) {
-				item.place = item.place.replace(/\[?u\.[\s\u00A0]?a\.\]?\s*$/, '');
+			found = true;
+		}
+		
+		// Table of Contents = Inhaltsverzeichnis
+		/* e.g.
+		<datafield tag="856" ind1="4" ind2="2">
+		  <subfield code="u">http://d-nb.info/1054452857/04</subfield>
+		  <subfield code="m">DE-101</subfield>
+		  <subfield code="3">Inhaltsverzeichnis</subfield>
+		</datafield>
+		*/
+		var tocURL = ZU.xpath(record, './/marc:datafield[@tag="856"][ marc:subfield[text()="Inhaltsverzeichnis"] ]/marc:subfield[@code="u"]', ns);
+		if (tocURL.length) {
+			//Z.debug(tocURL[0].textContent);
+			let url = tocURL[0].textContent;
+			// Force all PDF URLs to HTTPS -- any domains specified in MARC records likely
+			// support HTTPS (e.g., www.gbv.de and d-nb.info)
+			if (url.startsWith("http://")) {
+				Z.debug(`Forcing HTTPS for ${url}`);
+				url = url.replace(/^http:\/\//, "https://");
 			}
-			//DDC is not the callNumber in Germany
-			item.callNumber = "";
+			item.attachments = [{
+				url,
+				title: "Table of Contents PDF",
+				mimeType: "application/pdf"
+			}];
+		}
+		
+		//delete [u.a.] from place
+		if (item.place) {
+			item.place = item.place.replace(/\[?u\.[\s\u00A0]?a\.\]?\s*$/, '');
+		}
+		//DDC is not the callNumber in Germany
+		item.callNumber = "";
+		if (queryISBN) {
 			//place the queried ISBN as the first ISBN in the list (dublicates will be removed later)
 			item.ISBN = queryISBN + " " + item.ISBN;
-			//delete German tags
-			item.tags = [];
-			item.complete();
-		});
-		translator.translate();
-
+		}
+		//delete German tags
+		item.tags = [];
+		item.complete();
 	});
+	await translator.translate();
 }
 
 // Testing locally in
@@ -129,7 +147,7 @@ var testCases = [
 					{
 						"lastName": "DeGEval - Gesellschaft für Evaluation",
 						"creatorType": "editor",
-						"fieldMode": true
+						"fieldMode": 1
 					}
 				],
 				"date": "2014",
@@ -376,6 +394,50 @@ var testCases = [
 				"notes": [
 					{
 						"note": "Frontmatter -- -- CONTENTS -- -- Acknowledgments -- -- Part I. Why Design Thinking? -- -- 1. Catalyzing a Conversation for Change -- -- 2. How Do We Get There from Here? A Tale of Two Managers -- -- Part II. The Stories -- -- 3. Igniting Creative Confidence at US Health and Human Services -- -- 4. Including New Voices at the Kingwood Trust -- -- 5. Scaling Design Thinking at Monash Medical Centre -- -- 6. Turning Debate into Dialogue at the US Food and Drug Administration -- -- 7. Fostering Community Conversations in Iveragh, Ireland -- -- 8. Connecting—and Disconnecting—the Pieces at United Cerebral Palsy -- -- 9. The Power of Local at the Community Transportation Association of America -- -- 10. Bridging Technology and the Human Experience at the Transportation Security Administration -- -- 11. Making Innovation Safe at MasAgro -- -- 12. Integrating Design and Strategy at Children’s Health System of Texas -- -- Part III. Moving into Action: Bringing Design Thinking to Your Organization -- -- 13. The Four-Question Methodology in Action: Laying the Foundation -- -- 14. The Four-Question Methodology in Action: Ideas to Experiments -- -- 15. Building Organizational Capabilities -- -- Notes -- -- Index"
+					}
+				],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "search",
+		"input": {
+			"ISBN": "3540414614"
+		},
+		"items": [
+			{
+				"itemType": "book",
+				"title": "Geschäftsprozessanalyse: ereignisgesteuerte Prozeßketten und objektorientierte Geschäftsprozessmodellierung für betriebswirtschaftliche Standardsoftware",
+				"creators": [
+					{
+						"firstName": "Josef L.",
+						"lastName": "Staud",
+						"creatorType": "author"
+					}
+				],
+				"date": "2001",
+				"ISBN": "9783540414612",
+				"edition": "2., überarb. und erw. Aufl",
+				"language": "ger",
+				"libraryCatalog": "K10plus ISBN",
+				"numPages": "377",
+				"place": "Berlin Heidelberg New York Barcelona Hongkong London Mailand Paris Singapur Tokio",
+				"publisher": "Springer",
+				"shortTitle": "Geschäftsprozessanalyse",
+				"attachments": [
+					{
+						"title": "Table of Contents PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [
+					{
+						"note": "Literaturverz. S. [369] - 377"
+					},
+					{
+						"note": "Literaturverz. S. [369] - 377"
 					}
 				],
 				"seeAlso": []
