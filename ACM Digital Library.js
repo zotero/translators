@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-10-16 15:23:25"
+	"lastUpdated": "2026-12-07 20:12:11"
 }
 
 /*
@@ -133,8 +133,10 @@ function getSearchResults(doc, checkOnly) {
 }
 
 async function scrape(doc) {
-	let doi = doc.location.pathname.match(/\/doi\/(?:[^/]+\/)?(10\.[^/]+\/[^/]+)/)[1];
-	let lookupEndpoint = 'https://dl.acm.org/action/exportCiteProcCitation';
+	// DOI suffixes can contain slashes (e.g. 10.14236/ewic/BRITCHI26.46)
+	let doi = decodeURIComponent(doc.location.pathname.match(/\/doi\/(?:[^/]+\/)?(10\.\d+\/.+)/)[1]);
+	// Relative, so it works through proxies
+	let lookupEndpoint = '/action/exportCiteProcCitation';
 	let postBody = 'targetFile=custom-bibtex&format=bibTex&dois=' + encodeURIComponent(doi);
 	
 	let json = await requestJSON(lookupEndpoint, {
@@ -165,6 +167,9 @@ async function scrape(doc) {
 	
 	let item = new Zotero.Item();
 	ZU.itemFromCSLJSON(item, cslItem);
+	for (let creator of item.creators) {
+		delete creator.creatorTypeID;
+	}
 	
 	// Normalize publication date to ISO 8601
 	const parts = cslItem.issued?.["date-parts"]?.[0];
@@ -213,7 +218,7 @@ async function scrape(doc) {
 		if (cslItem.number) {
 			let number = cslItem.number.replace("Article", "").trim();
 			if (item.pages) {
-				item.pages = item.pages.split("–").map(x => number + ":" + x).join("–");
+				item.pages = item.pages.split(/[-–]/).map(x => number + ":" + x).join("–");
 			}
 			else {
 				item.pages = number;
@@ -266,13 +271,11 @@ var testCases = [
 					{
 						"lastName": "Mostafa",
 						"firstName": "Nagy",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Krintz",
 						"firstName": "Chandra",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -282,7 +285,7 @@ var testCases = [
 				"abstractNote": "Repository-based revision control systems such as CVS, RCS, Subversion, and GIT, are extremely useful tools that enable software developers to concurrently modify source code, manage conflicting changes, and commit updates as new revisions. Such systems facilitate collaboration with and concurrent contribution to shared source code by large developer bases. In this work, we investigate a framework for \"performance-aware\" repository and revision control for Java programs. Our system automatically tracks behavioral differences across revisions to provide developers with feedback as to how their change impacts performance of the application. It does so as part of the repository commit process by profiling the performance of the program or component, and performing automatic analyses that identify differences in the dynamic behavior or performance between two code revisions. In this paper, we present our system that is based upon and extends prior work on calling context tree (CCT) profiling and performance differencing. Our framework couples the use of precise CCT information annotated with performance metrics and call-site information, with a simple tree comparison technique and novel heuristics that together target the cause of performance differences between code revisions without knowledge of program semantics. We evaluate the efficacy of the framework using a number of open source Java applications and present a case study in which we use the framework to distinguish two revisions of the popular FindBugs application.",
 				"itemID": "10.1145/1596655.1596682",
 				"libraryCatalog": "ACM Digital Library",
-				"pages": "162–171",
+				"pages": "162-171",
 				"place": "New York, NY, USA",
 				"proceedingsTitle": "Proceedings of the 7th International Conference on Principles and Practice of Programming in Java",
 				"publisher": "Association for Computing Machinery",
@@ -322,7 +325,6 @@ var testCases = [
 					{
 						"lastName": "Loeliger",
 						"firstName": "Jon",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -354,13 +356,11 @@ var testCases = [
 					{
 						"lastName": "Tegethoff",
 						"firstName": "Mick",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Chen",
 						"firstName": "Tom",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -372,7 +372,7 @@ var testCases = [
 				"itemID": "10.1023/A:1008286901817",
 				"journalAbbreviation": "J. Electron. Test.",
 				"libraryCatalog": "ACM Digital Library",
-				"pages": "137–149",
+				"pages": "137-149",
 				"publicationTitle": "Journal of Electronic Testing: Theory and Applications",
 				"url": "https://doi.org/10.1023/A:1008286901817",
 				"volume": "10",
@@ -420,13 +420,11 @@ var testCases = [
 					{
 						"lastName": "Elliott",
 						"firstName": "Conal",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Hudak",
 						"firstName": "Paul",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -436,7 +434,7 @@ var testCases = [
 				"abstractNote": "Fran (Functional Reactive Animation) is a collection of data types and functions for composing richly interactive, multimedia animations. The key ideas in Fran are its notions of behaviors and events. Behaviors are time-varying, reactive values, while events are sets of arbitrarily complex conditions, carrying possibly rich information. Most traditional values can be treated as behaviors, and when images are thus treated, they become animations. Although these notions are captured as data types rather than a programming language, we provide them with a denotational semantics, including a proper treatment of real time, to guide reasoning and implementation. A method to effectively and efficiently perform event detection using interval analysis is also described, which relies on the partial information structure on the domain of event times. Fran has been implemented in Hugs, yielding surprisingly good performance for an interpreter-based system. Several examples are given, including the ability to describe physical phenomena involving gravity, springs, velocity, acceleration, etc. using ordinary differential equations.",
 				"itemID": "10.1145/258948.258973",
 				"libraryCatalog": "ACM Digital Library",
-				"pages": "263–273",
+				"pages": "263-273",
 				"place": "New York, NY, USA",
 				"proceedingsTitle": "Proceedings of the second ACM SIGPLAN international conference on Functional programming",
 				"publisher": "Association for Computing Machinery",
@@ -466,19 +464,16 @@ var testCases = [
 					{
 						"lastName": "Joseph",
 						"firstName": "Kenneth",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Carley",
 						"firstName": "Kathleen M.",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Hong",
 						"firstName": "Jason I.",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -532,19 +527,16 @@ var testCases = [
 					{
 						"lastName": "Freeman",
 						"firstName": "Peter A.",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Adrion",
 						"firstName": "W. Richards",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Aspray",
 						"firstName": "William",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -581,13 +573,11 @@ var testCases = [
 					{
 						"lastName": "Gross",
 						"firstName": "Mikaylah",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Bolchini",
 						"firstName": "Davide",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -622,13 +612,11 @@ var testCases = [
 					{
 						"lastName": "Potvin",
 						"firstName": "Rachel",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					},
 					{
 						"lastName": "Levenberg",
 						"firstName": "Josh",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -640,7 +628,7 @@ var testCases = [
 				"itemID": "10.1145/2854146",
 				"journalAbbreviation": "Commun. ACM",
 				"libraryCatalog": "ACM Digital Library",
-				"pages": "78–87",
+				"pages": "78-87",
 				"publicationTitle": "Communications of the ACM",
 				"url": "https://dl.acm.org/doi/10.1145/2854146",
 				"volume": "59",
@@ -668,7 +656,6 @@ var testCases = [
 					{
 						"lastName": "Yuan",
 						"firstName": "Wei",
-						"creatorTypeID": 1,
 						"creatorType": "author"
 					}
 				],
@@ -727,6 +714,65 @@ var testCases = [
 		"type": "web",
 		"url": "https://dl.acm.org/subject/mobile",
 		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://dl.acm.org/doi/10.14236/ewic/BRITCHI26.46",
+		"items": [
+			{
+				"itemType": "conferencePaper",
+				"title": "“Am I now masking, even with a bot?”: Pseudo-Social Bonding between Autistic Adults and LLMs",
+				"creators": [
+					{
+						"lastName": "Cogley",
+						"firstName": "Ellie",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Matthews",
+						"firstName": "Timothy",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Finnegan",
+						"firstName": "Daniel J.",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026-11-18",
+				"DOI": "10.14236/ewic/BRITCHI26.46",
+				"abstractNote": "Pseudo-social bonding – the formation of one-sided, socially meaningful bonds with entities that cannot meaningfully reciprocate them – is increasingly shaped by AI chatbots’ capacity to simulate social reciprocity in ways that convincingly mirror human interaction. Autistic adults exhibit anthropomorphic tendencies more frequently and into adulthood than non-autistic individuals. This raises questions about how such tendencies shape the pseudo-social bonds autistic adults form with AI chatbots, and the associated risks of harm. We present a seven-day diary study exploring pseudo-social bonding among 25 autistic and allistic adults interacting daily with a custom chatbot, using thematic analysis of open-ended diary and exit survey responses. Bonding patterns differed between groups, though relational, moral treatment of the chatbot itself was broadly shared. We identify several autism-specific interaction patterns, including masking, infodumping, and variation in trust and forgiveness towards the chatbot, and discuss implications for future chatbot design.",
+				"itemID": "10.14236/ewic/BRITCHI26.46",
+				"libraryCatalog": "ACM Digital Library",
+				"pages": "435-444",
+				"place": "Swindon, GBR",
+				"proceedingsTitle": "Proceedings of the 39th International BCS Human-Computer Interaction Conference 2026",
+				"publisher": "BCS Learning & Development Ltd",
+				"series": "BCS HCI '26",
+				"shortTitle": "“Am I now masking, even with a bot?",
+				"url": "https://doi.org/10.14236/ewic/BRITCHI26.46",
+				"attachments": [],
+				"tags": [
+					{
+						"tag": "Autism"
+					},
+					{
+						"tag": "Chatbot"
+					},
+					{
+						"tag": "Diary Study"
+					},
+					{
+						"tag": "Human-AI Interaction"
+					},
+					{
+						"tag": "Pseudo-Social Bonding"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
 	}
 ]
 /** END TEST CASES **/
