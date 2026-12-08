@@ -1088,7 +1088,7 @@ function finalize(doc, url, item) {
 	// export undeclared - it is saved as a text/html snapshot
 	if (urls && urls.html) {
 		item.attachments.push({
-			title: "Snapshot",
+			title: "HTML",
 			url: urls.html
 		});
 	}
