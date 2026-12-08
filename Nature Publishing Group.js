@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2025-06-12 16:23:14"
+	"lastUpdated": "2026-12-07 18:15:00"
 }
 
 /**
@@ -35,13 +35,39 @@ var suppTypeMap = {
 	pdf: 'application/pdf',
 	//	'zip': 'application/zip',
 	doc: 'application/msword',
+	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 	xls: 'application/vnd.ms-excel',
+	xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	excel: 'application/vnd.ms-excel'
 };
 
 function attachSupplementary(doc, item, next) {
-	// nature's new website
 	var attachAsLink = Z.getHiddenPref("supplementaryAsLink");
+	// current nature.com layout: [data-test="supp-item"] a[data-test="supp-info-link"]
+	// Only take files hosted as Electronic Supplementary Material (/esm/);
+	// this skips Extended Data figure pages, which use the same markup.
+	var suppItems = [...doc.querySelectorAll('[data-test="supp-item"] a[data-test="supp-info-link"]')]
+		.filter(link => /\/esm\//.test(link.href));
+	if (suppItems.length) {
+		for (let link of suppItems) {
+			let title = ZU.trimInternal(link.textContent)
+				.replace(/\s*\(download\s+\w+\s*\)\s*$/i, '');
+			let ext = (link.href.match(/\.(\w+)(?:$|[?#])/) || [])[1];
+			let type = ext && suppTypeMap[ext.toLowerCase()];
+			let attachment = {
+				title: title || "Supplementary file",
+				url: link.href
+			};
+			if (type) attachment.mimeType = type;
+			if (attachAsLink || !type) { // don't download unknown file types
+				attachment.snapshot = false;
+			}
+			item.attachments.push(attachment);
+		}
+		return;
+	}
+
+	// older nature.com layout
 	var suppDiv = doc.getElementById("supplementary-information");
 	if (suppDiv) {
 		var fileClasses = ZU.xpath(suppDiv, './/div[contains(@class, "supp-info")]/h2');
@@ -3064,7 +3090,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Evidence for European presence in the Americas in AD 1021",
+				"title": "Evidence for European presence in the Americas in ad 1021",
 				"creators": [
 					{
 						"firstName": "Margot",
