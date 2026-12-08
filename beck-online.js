@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-08 16:19:37"
+	"lastUpdated": "2026-12-08 16:30:33"
 }
 
 
@@ -572,17 +572,21 @@ function scrape(doc, url) {
 		item = new Zotero.Item(mappingClassNameToItemType[documentClassName]);
 	}
 	
-	// Prefer the document's own heading over the "dk2" header table, which
+	// Prefer the document's own heading. Beck auto-links § citations there,
+	// which splits the heading, so use the header table in that case; it
 	// prefixes the title with the author's surname (e.g. "Bruns: ...").
 	var titleNode = ZU.xpath(doc, '//*[@id="dokcontent"]//div[@class="titel"]/h1')[0]
 		|| ZU.xpath(doc, '//*[@id="dokcontent"]//h1')[0]
 		|| ZU.xpath(doc, '//div[@class="titel"]')[0];
 	var titleIsFromHeaderTable = false;
-	if (!titleNode) {
-		titleNode = ZU.xpath(doc, '//div[@class="dk2"]//span[@class="titel"]')[0];
-		titleIsFromHeaderTable = true;
+	if (!titleNode || titleNode.querySelector('a')) {
+		var tableTitleNode = ZU.xpath(doc, '//div[@class="dk2"]//span[@class="titel"]')[0];
+		if (tableTitleNode) {
+			titleNode = tableTitleNode;
+			titleIsFromHeaderTable = true;
+		}
 	}
-	item.title = ZU.trimInternal(titleNode.textContent);
+	item.title = cleanNodeText(titleNode);
 	
 	// in some cases (e.g. NJW 2007, 3313) the title contains an asterisk with a footnote that is imported into the title
 	// therefore, this part should be removed from the title
@@ -679,7 +683,7 @@ function scrape(doc, url) {
 function cleanNodeText(node) {
 	if (!node) return "";
 	var clone = node.cloneNode(true);
-	var toRemove = clone.querySelectorAll('.unsichtbar, .comment, .parnrdpk, sup, script, style');
+	var toRemove = clone.querySelectorAll('.unsichtbar, .comment, .footnoteAnchor, .parnrdpk, sup, script, style');
 	for (var i = 0; i < toRemove.length; i++) {
 		toRemove[i].remove();
 	}
