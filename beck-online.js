@@ -1094,7 +1094,7 @@ function finalize(doc, url, item) {
 	}
 	if (urls && urls.pdf) {
 		item.attachments.push({
-			title: "Fulltext PDF",
+			title: "Full Text PDF",
 			url: urls.pdf,
 			mimeType: "application/pdf"
 		});
