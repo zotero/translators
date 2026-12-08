@@ -3090,7 +3090,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Evidence for European presence in the Americas in AD 1021",
+				"title": "Evidence for European presence in the Americas in ad 1021",
 				"creators": [
 					{
 						"firstName": "Margot",
