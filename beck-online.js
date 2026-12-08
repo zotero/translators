@@ -1,7 +1,7 @@
 {
 	"translatorID": "e8544423-1515-4daf-bb5d-3202bf422b58",
 	"label": "beck-online",
-	"creator": "Philipp Zumstein",
+	"creator": "Philipp Zumstein, Lukas Collier",
 	"target": "^https?://beck[-.]online\\.beck\\.de/",
 	"minVersion": "3.0",
 	"maxVersion": "",
@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-10 12:33:46"
+	"lastUpdated": "2026-12-08 16:19:37"
 }
 
 
@@ -162,6 +162,29 @@ function authorRemoveTitlesEtc(authorStr) {
 	// example 2: Rechtsanwälte Christoph Abbott
 	// example 3: Professor Dr. Klaus Messer
 	return ZU.trimInternal(ZU.trimInternal(authorStr).replace(authorRegEx, ""));
+}
+
+// The header table prefixes the title with the author's surname(s), e.g.
+// "Bruns: Kündigungsbeschränkung ...". Remove that prefix only if every
+// surname matches a scraped creator.
+function removeAuthorPrefixFromTitle(title, creators) {
+	var match = title.match(/^([^:]+):\s*(.+)$/);
+	if (!match) return title;
+	var surnames = match[1].split("/");
+	for (let i = 0; i < surnames.length; i++) {
+		var surname = ZU.trimInternal(surnames[i]);
+		var isAuthor = false;
+		for (let j = 0; j < creators.length; j++) {
+			if (creators[j].lastName && ZU.trimInternal(creators[j].lastName) === surname) {
+				isAuthor = true;
+				break;
+			}
+		}
+		if (!isAuthor) {
+			return title;
+		}
+	}
+	return ZU.trimInternal(match[2]);
 }
 
 function scrapeKommentar(doc, url) {
@@ -549,8 +572,16 @@ function scrape(doc, url) {
 		item = new Zotero.Item(mappingClassNameToItemType[documentClassName]);
 	}
 	
-	var titleNode = ZU.xpath(doc, '//div[@class="titel"]')[0]
-		|| ZU.xpath(doc, '//div[@class="dk2"]//span[@class="titel"]')[0];
+	// Prefer the document's own heading over the "dk2" header table, which
+	// prefixes the title with the author's surname (e.g. "Bruns: ...").
+	var titleNode = ZU.xpath(doc, '//*[@id="dokcontent"]//div[@class="titel"]/h1')[0]
+		|| ZU.xpath(doc, '//*[@id="dokcontent"]//h1')[0]
+		|| ZU.xpath(doc, '//div[@class="titel"]')[0];
+	var titleIsFromHeaderTable = false;
+	if (!titleNode) {
+		titleNode = ZU.xpath(doc, '//div[@class="dk2"]//span[@class="titel"]')[0];
+		titleIsFromHeaderTable = true;
+	}
 	item.title = ZU.trimInternal(titleNode.textContent);
 	
 	// in some cases (e.g. NJW 2007, 3313) the title contains an asterisk with a footnote that is imported into the title
@@ -599,6 +630,10 @@ function scrape(doc, url) {
 				item.creators.push(ZU.cleanAuthor(authorString, "author"));
 			}
 		}
+	}
+	
+	if (titleIsFromHeaderTable) {
+		item.title = removeAuthorPrefixFromTitle(item.title, item.creators);
 	}
 	
 	item.publicationTitle = ZU.xpathText(doc, '//li[@class="breadcurmbelemenfirst"]');
