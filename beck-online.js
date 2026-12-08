@@ -1943,6 +1943,42 @@ var testCases = [
 				"seeAlso": []
 			}
 		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fzeits%2Fnvwz%2F2023%2Fcont%2Fnvwz.2023.1634.1.htm&pos=4&hlwords=on",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Der neue § 2 EEG in der verwaltungsgerichtlichen Rechtsprechung",
+				"creators": [
+					{
+						"firstName": "Thomas",
+						"lastName": "Lingemann",
+						"creatorType": "author"
+					}
+				],
+				"date": "2023",
+				"issue": "21",
+				"journalAbbreviation": "NVwZ",
+				"libraryCatalog": "beck-online",
+				"pages": "1634-1637",
+				"publicationTitle": "Neue Zeitschrift für Verwaltungsrecht",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fzeits%2Fnvwz%2F2023%2Fcont%2Fnvwz.2023.1634.1.htm&pos=4&hlwords=on",
+				"attachments": [
+					{
+						"title": "Snapshot"
+					},
+					{
+						"title": "Fulltext PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
 	}
 ]
 /** END TEST CASES **/
