@@ -2,14 +2,14 @@
 	"translatorID": "6debd0c0-902e-44b8-828e-a8f72af124eb",
 	"label": "PBL",
 	"creator": "Ewout ter Hoeven",
-	"target": "^https?://(www\\.)?pbl\\.nl/(publicaties|actueel|zoeken)",
+	"target": "^https?://www\\.pbl\\.nl/(publicaties|zoeken|en/(publications|search))",
 	"minVersion": "5.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-07-15 13:31:09"
+	"lastUpdated": "2026-12-09 14:54:34"
 }
 
 
@@ -37,7 +37,7 @@
 */
 
 function detectWeb(doc, url) {
-	if (url.includes('/publicaties/') && doc.querySelector('.node-publication-full')) {
+	if (/\/(publicaties|publications)\//.test(url) && doc.querySelector('.node-publication-full')) {
 		return "report";
 	}
 	if (getSearchResults(doc, true)) {
@@ -49,21 +49,13 @@ function detectWeb(doc, url) {
 function getSearchResults(doc, checkOnly) {
 	var items = {};
 	var found = false;
-	// Listing/related rows link out to individual publication pages
-	var rows = doc.querySelectorAll('.node-publication-docket__read-more-link, a.node-publication-docket__title-link, .view-publications-selection-related__row a[href*="/publicaties/"]');
+	var rows = doc.querySelectorAll('.node-publication-teaser');
 	for (let row of rows) {
-		let href = row.href;
-		if (!href || !href.includes('/publicaties/')) continue;
-		let title = ZU.trimInternal(row.textContent);
-		// Skip generic "Lees meer" labels; try to grab the title from the row instead
-		if (/^lees meer/i.test(title)) {
-			let container = row.closest('.node-publication-docket');
-			let t = container && text(container, '.node-publication-docket__title');
-			if (t) title = ZU.trimInternal(t);
-		}
+		let href = attr(row, 'a.node-publication-teaser__read-more-link', 'href');
+		let title = ZU.trimInternal(text(row, '.node-publication-teaser__title'));
 		if (!href || !title) continue;
-		found = true;
 		if (checkOnly) return true;
+		found = true;
 		items[href] = title;
 	}
 	return found ? items : false;
@@ -82,70 +74,55 @@ async function doWeb(doc, url) {
 	}
 }
 
+const LANGUAGES = {
+	Nederlands: 'nl',
+	Dutch: 'nl',
+	Engels: 'en',
+	English: 'en'
+};
+
 async function scrape(doc, url = doc.location.href) {
-	// PBL publications are reports; map "Publicatie type" if present
 	let item = new Zotero.Item("report");
 
-	item.title = text(doc, '.node-publication-full__page-title h1')
-		|| text(doc, 'h1');
-	item.title = ZU.trimInternal(item.title || '');
-
-	let subtitle = ZU.trimInternal(text(doc, '.node-publication-full__subtitle') || '');
+	item.title = ZU.trimInternal(text(doc, '.node-publication-full__page-title h1'));
+	let subtitle = ZU.trimInternal(text(doc, '.node-publication-full__subtitle'));
 	if (subtitle) {
-		item.title = item.title.replace(/[\s?]*$/, m => m.trim());
-		item.title = (item.title + (item.title.endsWith('?') ? ' ' : '. ') + subtitle).trim();
+		item.title += (/[?!]$/.test(item.title) ? ' ' : ': ') + subtitle;
 	}
 
-	// Metadata from the "Kenmerken" specifications list
+	// The "Kenmerken" (specifications) list, with Dutch or English labels
 	let specs = getSpecifications(doc);
+	let spec = (...labels) => labels.map(label => specs[label]).find(Boolean);
 
-	if (specs['Publicatiedatum']) {
-		item.date = ZU.strToISO(specs['Publicatiedatum']);
-	}
-	else {
-		item.date = attr(doc, '.node-publication-full__published-date time', 'datetime');
-	}
-
-	if (specs['Aantal pagina\u2019s'] || specs["Aantal pagina's"]) {
-		item.pages = specs['Aantal pagina\u2019s'] || specs["Aantal pagina's"];
-	}
-	if (specs['Publicatietaal']) {
-		item.language = specs['Publicatietaal'];
-	}
-	if (specs['Productnummer']) {
-		item.reportNumber = specs['Productnummer'];
-	}
-	if (specs['Publicatie type']) {
-		item.reportType = specs['Publicatie type'];
-	}
+	item.date = ZU.strToISO(attr(doc, '.node-publication-full__published-date time', 'datetime'))
+		|| ZU.strToISO(spec('Publicatiedatum', 'Publication date'));
+	item.pages = spec('Aantal pagina’s', "Aantal pagina's", 'Page count');
+	let language = spec('Publicatietaal', 'Publication language');
+	item.language = LANGUAGES[language] || language;
+	item.reportNumber = spec('Productnummer', 'Product number');
+	item.reportType = spec('Publicatie type', 'Publication type');
 
 	item.institution = "PBL Netherlands Environmental Assessment Agency";
 	item.url = url;
 
-	// Authors
-	let authors = doc.querySelectorAll('.node-publication-full__authors-item a, .node-publication-full__authors-item');
 	let seen = new Set();
-	for (let a of authors) {
-		let name = ZU.trimInternal(a.textContent);
+	for (let author of doc.querySelectorAll('.node-publication-full__authors-item')) {
+		let name = ZU.trimInternal(author.textContent);
 		if (!name || seen.has(name)) continue;
 		seen.add(name);
-		item.creators.push(ZU.cleanAuthor(name, "author"));
+		item.creators.push(parseName(name));
 	}
 
-	// Abstract from the intro paragraph
-	let abs = text(doc, '.node-publication-full__body--text .par-intro')
-		|| text(doc, '.par-intro');
-	if (abs) item.abstractNote = ZU.trimInternal(abs);
+	item.abstractNote = ZU.trimInternal(text(doc, '.node-publication-full__body--text .par-intro')
+		|| text(doc, '.par-intro'));
 
-	// Topic as a tag
 	let topic = text(doc, '.node-publication-full__main_topic a');
 	if (topic) item.tags.push(ZU.trimInternal(topic));
 
-	// PDF attachment
-	let pdfLink = doc.querySelector('.node-publication-full__links-primary-item a.piwik-download[href], .node-publication-full__links-primary-item a[href*="pdf"]');
-	if (pdfLink) {
+	let pdfURL = attr(doc, '.node-publication-full__links-primary-item a.piwik-download[href]', 'href');
+	if (pdfURL) {
 		item.attachments.push({
-			url: pdfLink.href,
+			url: pdfURL,
 			title: "Full Text PDF",
 			mimeType: "application/pdf"
 		});
@@ -159,13 +136,19 @@ async function scrape(doc, url = doc.location.href) {
 	item.complete();
 }
 
+// Keep Dutch name particles with the last name: "Sabine de Haes", "Hans van der Berg"
+function parseName(name) {
+	let m = name.match(/^(.+?)\s+((?:(?:van|de|der|den|het|ter|ten|te|op|in|'t)\s+)+\S.*)$/);
+	if (m) return { firstName: m[1], lastName: m[2], creatorType: "author" };
+	return ZU.cleanAuthor(name, "author");
+}
+
 function getSpecifications(doc) {
 	let specs = {};
-	let rows = doc.querySelectorAll('.node-publication-full__specifications-item');
-	for (let row of rows) {
-		let label = text(row, '.node-publication-full__specifications-item-label');
-		let value = text(row, '.node-publication-full__specifications-item-value');
-		if (label) specs[ZU.trimInternal(label)] = ZU.trimInternal(value || '');
+	for (let row of doc.querySelectorAll('.node-publication-full__specifications-item')) {
+		let label = ZU.trimInternal(text(row, '.node-publication-full__specifications-item-label'));
+		let value = ZU.trimInternal(text(row, '.node-publication-full__specifications-item-value'));
+		if (label && value) specs[label] = value;
 	}
 	return specs;
 }
@@ -194,7 +177,7 @@ var testCases = [
 				"date": "2024-09-26",
 				"abstractNote": "In het maatschappelijk debat is er in toenemende mate zorg of bereikbaarheid van voorzieningen en banen nog wel voor iedereen gegarandeerd is in Nederland. In dit rapport heeft het PBL met historische microdatasets veranderingen in de bereikbaarheid van voorzieningen en banen in Nederland onderzocht tussen 2012 en 2022, en de mate waarin veranderingen in de ruimtelijke ordening en in het vervoersysteem hieraan hebben bijdragen.",
 				"institution": "PBL Netherlands Environmental Assessment Agency",
-				"language": "Nederlands",
+				"language": "nl",
 				"libraryCatalog": "PBL",
 				"pages": "77",
 				"reportNumber": "5300",
@@ -220,6 +203,69 @@ var testCases = [
 				"seeAlso": []
 			}
 		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.pbl.nl/en/publications/global-transition-local-realities",
+		"items": [
+			{
+				"itemType": "report",
+				"title": "Global Transition, Local Realities: Governance tensions in energy transition value chains",
+				"creators": [
+					{
+						"firstName": "Anteneh",
+						"lastName": "Dagnachew",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Lucy",
+						"lastName": "Oates",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Sabine",
+						"lastName": "de Haes",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026-11-18",
+				"abstractNote": "The global energy transition is reshaping relationships between countries that produce critical minerals and green hydrogen, and those that consume them. These relationships create opportunities for investment and industrialisation in producing countries, but also tensions around how benefits, burdens, and development opportunities are distributed. This PBL report examines how these tensions affect the development objectives of resource-producing countries, and what this implies for the policies of the consuming regions like the European Union (EU) and the Netherlands.",
+				"institution": "PBL Netherlands Environmental Assessment Agency",
+				"language": "en",
+				"libraryCatalog": "PBL",
+				"reportNumber": "6097",
+				"reportType": "Report",
+				"shortTitle": "Global Transition, Local Realities",
+				"url": "https://www.pbl.nl/en/publications/global-transition-local-realities",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					},
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"tags": [
+					{
+						"tag": "Energy and Climate Change"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.pbl.nl/publicaties",
+		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://www.pbl.nl/en/search?keys=mobility",
+		"items": "multiple"
 	}
 ]
 /** END TEST CASES **/
