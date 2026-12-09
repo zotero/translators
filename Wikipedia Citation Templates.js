@@ -11,7 +11,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2023-11-05 21:29:00"
+	"lastUpdated": "2026-12-09 14:39:57"
 }
 
 /*
@@ -106,6 +106,10 @@ function formatFirstAuthor(authors, useTypes) {
 	field += firstCreator.firstName;
 	if (useTypes) field += " (" + Zotero.Utilities.getLocalizedCreatorType(firstCreator.creatorType) + ")";
 	return field;
+}
+
+function toName(creator) {
+	return { last: creator.lastName, first: creator.firstName };
 }
 
 function formatDate(date) {
@@ -240,13 +244,12 @@ function doExport() {
 				// editors
 				var others = "";
 				if (editors.length) {
-					var editorText = formatAuthors(editors) + (editors.length == 1 ? " (ed.)" : " (eds.)");
 					if (item.itemType == "bookSection" || type == "Cite conference" || type == "Cite encyclopedia") {
 						// as per docs, use editor only for chapters
-						properties.editors = editorText;
+						properties.editors = editors.map(toName);
 					}
 					else {
-						others = editorText;
+						others = formatAuthors(editors) + (editors.length == 1 ? " (ed.)" : " (eds.)");
 					}
 				}
 				// translators
@@ -258,12 +261,7 @@ function doExport() {
 				// We need to be certain that these come out in the right order, so
 				// deal with it when actually writing output
 				if (item.creators.length) {
-					properties.authors = item.creators.map(function (c) {
-						return {
-							last: c.lastName,
-							first: c.firstName
-						};
-					});
+					properties.authors = item.creators.map(toName);
 				}
 				
 				// attach others
@@ -284,7 +282,7 @@ function doExport() {
 				properties.journal = item.publicationTitle;
 			}
 			else if (type == "Cite conference") {
-				properties.booktitle = item.publicationTitle;
+				properties["book-title"] = item.publicationTitle;
 			}
 			else if (type == "Cite encyclopedia") {
 				properties.encyclopedia = item.publicationTitle;
@@ -299,12 +297,7 @@ function doExport() {
 		}
 		
 		if (item.place) {
-			if (type == "Cite episode") {
-				properties.city = item.place;
-			}
-			else {
-				properties.location = item.place;
-			}
+			properties.location = item.place;
 		}
 		
 		if (item.series) {
@@ -364,7 +357,7 @@ function doExport() {
 		
 		if (item.url && item.accessDate) {
 			if (item.itemType == "bookSection") {
-				properties.chapterurl = item.url;
+				properties["chapter-url"] = item.url;
 			}
 			else {
 				properties.url = item.url;
@@ -408,12 +401,14 @@ function doExport() {
 		for (var key in properties) {
 			if (!properties[key]) continue;
 			
-			if (key == 'authors') {
-				var index = properties.authors.length > 1;
-				for (let i = 0; i < properties.authors.length; i++) {
-					Zotero.write('| last' + (i || index ? i + 1 : '') + ' = ' + properties.authors[i].last);
-					if (properties.authors[i].first) {
-						Zotero.write('| first' + (i || index ? i + 1 : '') + ' = ' + properties.authors[i].first);
+			if (key == 'authors' || key == 'editors') {
+				let names = properties[key];
+				let prefix = key == 'editors' ? 'editor-' : '';
+				for (let i = 0; i < names.length; i++) {
+					let n = names.length > 1 ? i + 1 : '';
+					Zotero.write('| ' + prefix + 'last' + n + ' = ' + names[i].last);
+					if (names[i].first) {
+						Zotero.write('| ' + prefix + 'first' + n + ' = ' + names[i].first);
 					}
 				}
 			}
