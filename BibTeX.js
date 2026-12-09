@@ -18,7 +18,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 3,
-	"lastUpdated": "2026-12-09 13:43:23"
+	"lastUpdated": "2026-12-09 14:49:22"
 }
 
 /*
@@ -1401,6 +1401,10 @@ function doExport() {
 				writeField(field, item[fieldMap[field]]);
 			}
 		}
+		
+		// Export-only, so import keeps putting these in Extra for older clients
+		if (item.PMID) writeField("pmid", "{" + item.PMID + "}", true);
+		if (item.PMCID) writeField("pmcid", "{" + item.PMCID + "}", true);
 
 		if (item.reportNumber || item.issue || item.seriesNumber || item.patentNumber) {
 			writeField("number", item.reportNumber || item.issue || item.seriesNumber|| item.patentNumber);

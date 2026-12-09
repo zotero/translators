@@ -12,7 +12,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2022-06-28 19:45:59"
+	"lastUpdated": "2026-12-09 14:49:22"
 }
 
 /*
@@ -61,6 +61,8 @@ var exportedFields = [
 	"ISBN",
 	"ISSN",
 	"DOI",
+	"PMID",
+	"PMCID",
 	"url",
 	"abstractNote",
 	"date",

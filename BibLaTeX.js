@@ -17,7 +17,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2026-04-01 18:00:00"
+	"lastUpdated": "2026-12-09 14:49:22"
 }
 
 /*
@@ -537,6 +537,9 @@ function doExport() {
 				writeField(field, item[fieldMap[field]]);
 			}
 		}
+
+		if (item.PMID) writeField("pmid", "{" + item.PMID + "}", true);
+		if (item.PMCID) writeField("pmcid", "{" + item.PMCID + "}", true);
 
 		// Fields needing special treatment and not easily translatable via fieldMap
 		// e.g. where fieldname translation is dependent upon type, or special transformations
