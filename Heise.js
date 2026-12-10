@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsv",
-	"lastUpdated": "2026-12-10 17:03:17"
+	"lastUpdated": "2026-12-10 17:03:18"
 }
 
 /*
@@ -64,20 +64,41 @@ function detectWeb(doc, url) {
 	return false;
 }
 
-function doWeb(doc, url) {
-	if (detectWeb(doc, url) == 'multiple') {
-		Zotero.selectItems(getSearchResults(doc, false), function (selected) {
-			if (selected) {
-				ZU.processDocuments(Object.keys(selected), scrape);
+async function doWeb(doc, url) {
+	let type = detectWeb(doc, url);
+	if (type == 'multiple') {
+		let items = await Zotero.selectItems(getSearchResults(doc, false));
+		if (!items) return;
+		for (let url of Object.keys(items)) {
+			let itemDoc = await requestDocument(url);
+			if (url.includes('/select/')) {
+				scrape(itemDoc);
 			}
-		});
+			else {
+				await scrapeEM(itemDoc, url);
+			}
+		}
 	}
-	else if (detectWeb(doc, url) == 'forumPost') {
+	else if (type == 'forumPost') {
 		scrapeForumPost(doc);
 	}
 	else {
 		scrape(doc);
 	}
+}
+
+async function scrapeEM(doc, url) {
+	let translator = Zotero.loadTranslator('web');
+	// Embedded Metadata
+	translator.setTranslator('951c027d-74ac-47d4-a107-9c3069ab7b48');
+	translator.setDocument(doc);
+	translator.setHandler('itemDone', (_obj, item) => {
+		item.url = url;
+		item.complete();
+	});
+	let em = await translator.getTranslatorObject();
+	em.itemType = 'newspaperArticle';
+	await em.doWeb(doc, url);
 }
 
 function scrapeForumPost(doc) {
@@ -107,26 +128,16 @@ function scrapeForumPost(doc) {
 
 function getSearchResults(doc, checkOnly) {
 	let items = {};
-
-	let articles = ZU.xpath(doc, '//article[contains(@class, "search-result__teaser")]');
-	for (let i = 0; i < articles.length; ++i) {
-		let link = ZU.xpath(articles[i], './/a[contains(@class, "a-article-teaser__link")]')[0];
-		let title = ZU.xpath(articles[i], './/h1[contains(@class, "a-article-teaser__title")]')[0];
-		if (!link || !title) {
-			continue;
-		}
-		let href = link.href;
-		let text = ZU.trimInternal(title.textContent);
-		if (!href || !text) {
-			continue;
-		}
-		if (checkOnly) {
-			return true;
-		}
-		items[href] = text;
+	let found = false;
+	for (let row of doc.querySelectorAll('article[data-content-id] > a[href]')) {
+		let href = row.href;
+		let title = ZU.trimInternal(text(row, '[data-upscore-title]'));
+		if (!href || !title) continue;
+		if (checkOnly) return true;
+		found = true;
+		items[href] = title;
 	}
-	
-	return (Object.keys(items).length != 0) ? items : false;
+	return found ? items : false;
 }
 
 function scrape(doc) {
@@ -166,7 +177,7 @@ function scrape(doc) {
 		item.abstractNote = data.description;
 		if (data.pageStart) {
 			item.pages = data.pageStart;
-			if (data.pageEnd) {
+			if (data.pageEnd && data.pageEnd != data.pageStart) {
 				item.pages += '-' + data.pageEnd;
 			}
 		}
