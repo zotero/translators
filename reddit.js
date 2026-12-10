@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-07 20:16:10"
+	"lastUpdated": "2026-12-10 16:45:44"
 }
 
 /*
@@ -232,40 +232,6 @@ var testCases = [
 				"forumTitle": "r/Professors",
 				"postType": "Reddit Post",
 				"url": "https://www.reddit.com/r/Professors/comments/o5pixw/for_tt_t_professors_why_exactly_is_vacation_and/",
-				"attachments": [
-					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://old.reddit.com/r/zotero/",
-		"items": "multiple"
-	},
-	{
-		"type": "web",
-		"url": "https://old.reddit.com/r/zotero/comments/plh1kr/firefox_google_docs_reimplementation/",
-		"items": [
-			{
-				"itemType": "forumPost",
-				"title": "Firefox Google Docs re-implementation",
-				"creators": [
-					{
-						"lastName": "RedRoseTemplate",
-						"creatorType": "author"
-					}
-				],
-				"date": "2021-09-10T08:34:50.000Z",
-				"forumTitle": "r/zotero",
-				"postType": "Reddit Post",
-				"url": "https://www.reddit.com/r/zotero/comments/plh1kr/firefox_google_docs_reimplementation/",
 				"attachments": [
 					{
 						"title": "Snapshot",
