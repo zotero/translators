@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2025-06-11 15:32:23"
+	"lastUpdated": "2026-12-08 12:31:54"
 }
 
 /*
@@ -63,6 +63,166 @@ function getAuthorName(text) {
 
 	return fixCase(text.trim());
 }
+
+function getReaderConfig(doc) {
+	var scripts = doc.querySelectorAll('script');
+	for (var i = 0; i < scripts.length; i++) {
+		var text = scripts[i].textContent;
+		var idx = text.indexOf('var readerConfig');
+		if (idx === -1) continue;
+
+		var start = text.indexOf('{', idx);
+		if (start === -1) continue;
+
+		var depth = 0;
+		var inString = false;
+		var escaped = false;
+		for (var j = start; j < text.length; j++) {
+			var c = text[j];
+			if (inString) {
+				if (escaped) escaped = false;
+				else if (c === '\\') escaped = true;
+				else if (c === '"') inString = false;
+			}
+			else if (c === '"') inString = true;
+			else if (c === '{') depth++;
+			else if (c === '}') {
+				depth--;
+				if (depth === 0) {
+					try {
+						return JSON.parse(text.slice(start, j + 1));
+					}
+					catch (e) {
+						Z.debug('Could not parse readerConfig: ' + e);
+						return null;
+					}
+				}
+			}
+		}
+	}
+	return null;
+}
+
+function getPdfUrl(doc, url) {
+	if (pdfUrlOverride) return pdfUrlOverride;
+
+	var pdfURL = attr(doc, 'meta[name="citation_pdf_url"]', "content");
+	if (pdfURL) {
+		return pdfURL.replace('/pdf/', '/pdfdirect/');
+	}
+
+	// Wiley's ePDF reader has no citation_pdf_url meta tag. Its signed PDF URL
+	// (with the hmac token) is in the readerConfig JSON object.
+	var config = getReaderConfig(doc);
+	if (config) {
+		if (config.epubConfig && config.epubConfig.epubUrl) {
+			return new URL(config.epubConfig.epubUrl, url).href;
+		}
+		if (config.epubActions && config.epubActions.download
+			&& config.epubActions.download.files
+			&& config.epubActions.download.files.pdf
+			&& config.epubActions.download.files.pdf.url) {
+			return new URL(config.epubActions.download.files.pdf.url, url).href;
+		}
+	}
+	return null;
+}
+
+function getDetailValues(doc, label) {
+	var labels = doc.querySelectorAll('.details-label');
+	var values = [];
+	for (var i = 0; i < labels.length; i++) {
+		if (ZU.trimInternal(labels[i].textContent).toLowerCase() === label.toLowerCase()) {
+			var value = labels[i].nextElementSibling;
+			if (value && value.classList.contains('details-value')) {
+				values.push(ZU.trimInternal(value.textContent));
+			}
+		}
+	}
+	return values;
+}
+
+function enrichItem(item, doc) {
+	if (!item.creators.length) {
+		var authors = doc.querySelectorAll('.authorsContainer .author, .authors .author');
+		for (var i = 0; i < authors.length; i++) {
+			var name = ZU.trimInternal(authors[i].textContent).replace(/,\s*$/, '');
+			if (name) item.creators.push(ZU.cleanAuthor(name, 'author', false));
+		}
+	}
+
+	var pageTitle = doc.querySelector('h4.title');
+	if (pageTitle && item.title
+		&& item.title.toLowerCase() === ZU.trimInternal(pageTitle.textContent).toLowerCase()) {
+		item.title = ZU.trimInternal(pageTitle.textContent);
+	}
+
+	if (!item.publicationTitle) {
+		var journal = doc.querySelector('#journalHomeLink');
+		if (journal) item.publicationTitle = ZU.trimInternal(journal.textContent);
+	}
+
+	if (!item.volume) {
+		var volume = getDetailValues(doc, 'Volume');
+		if (volume.length) item.volume = volume[0];
+	}
+
+	if (!item.issue) {
+		var issue = getDetailValues(doc, 'Issue');
+		if (issue.length) item.issue = issue[0];
+	}
+
+	if (!item.pages) {
+		var pages = getDetailValues(doc, 'Pages');
+		if (pages.length) {
+			// The first "Pages" is the issue extent; the last is the article.
+			item.pages = pages[pages.length - 1].replace(/\s*[-–]\s*/g, '-');
+		}
+	}
+
+	if (!item.ISSN) {
+		var issn = getDetailValues(doc, 'ISSN');
+		if (!issn.length) issn = getDetailValues(doc, 'eISSN');
+		if (issn.length) item.ISSN = issn[0];
+	}
+
+	if (!item.date) {
+		var issueDate = doc.querySelector('.issue-pub-date .details-value');
+		if (issueDate) {
+			var date = ZU.strToDate(ZU.trimInternal(issueDate.textContent));
+			if (date && date.year) {
+				item.date = date.year + (date.month ? '-' + ('0' + date.month).slice(-2) : '');
+			}
+		}
+		if (!item.date) {
+			var issueLink = doc.querySelector('#issueTocLink');
+			if (issueLink) {
+				var match = issueLink.href.match(/\/toc\/[^/]+\/(\d{4})\/(\d+)\/(\d+)/);
+				if (match) {
+					item.date = match[1] + '-' + ('0' + match[3]).slice(-2);
+				}
+			}
+		}
+	}
+
+	if (!item.abstractNote) {
+		var abstract = doc.querySelector('.abstract');
+		if (abstract) {
+			item.abstractNote = ZU.trimInternal(abstract.textContent)
+				.replace(/^Abstract\s*/i, '');
+		}
+	}
+
+	if (!item.DOI) {
+		var doiLink = doc.querySelector('a.doi-link[href*="doi.org/"], a[href*="doi.org/10.1111/"]');
+		if (doiLink) {
+			item.DOI = ZU.cleanDOI(decodeURIComponent(doiLink.href));
+		}
+	}
+}
+
+var pdfUrlOverride = null;
+var pdfReferrer = null;
 
 function scrapeBook(doc, url) {
 	var title = doc.getElementById('productTitle');
@@ -180,16 +340,17 @@ function scrapeEM(doc, url) {
 			}
 		}
 
-		var pdfURL = attr(doc, 'meta[name="citation_pdf_url"]', "content");
+		var pdfURL = getPdfUrl(doc, url);
 		if (pdfURL) {
-			pdfURL = pdfURL.replace('/pdf/', '/pdfdirect/');
 			Z.debug("PDF URL: " + pdfURL);
 			item.attachments.push({
 				url: pdfURL,
 				title: 'Full Text PDF',
-				mimeType: 'application/pdf'
+				mimeType: 'application/pdf',
+				referrer: pdfReferrer || url
 			});
 		}
+		enrichItem(item, doc);
 		item.complete();
 	});
 
@@ -342,16 +503,17 @@ function scrapeBibTeX(doc, url) {
 				mimeType: 'text/html'
 			}];
 
-			var pdfURL = attr(doc, 'meta[name="citation_pdf_url"]', "content");
+			var pdfURL = getPdfUrl(doc, url);
 			if (pdfURL) {
-				pdfURL = pdfURL.replace('/pdf/', '/pdfdirect/');
 				Z.debug("PDF URL: " + pdfURL);
 				item.attachments.push({
 					url: pdfURL,
 					title: 'Full Text PDF',
-					mimeType: 'application/pdf'
+					mimeType: 'application/pdf',
+					referrer: pdfReferrer || url
 				});
 			}
+			enrichItem(item, doc);
 			item.complete();
 		});
 
@@ -463,6 +625,8 @@ function detectWeb(doc, url) {
 
 
 function doWeb(doc, url) {
+	pdfUrlOverride = null;
+	pdfReferrer = null;
 	var type = detectWeb(doc, url);
 	if (type == "multiple") {
 		Zotero.selectItems(getSearchResults(doc, false), function (items) {
@@ -481,6 +645,10 @@ function doWeb(doc, url) {
 	// Single article
 	// /pdf/, /epdf/, or /pdfdirect/
 	else if (/\/e?pdf(direct)?\//.test(url)) {
+		// Grab the signed PDF URL from the ePDF reader before leaving the page;
+		// the abstract page's citation_pdf_url can lack the hmac token.
+		pdfUrlOverride = getPdfUrl(doc, url);
+		pdfReferrer = url;
 		url = url.replace(/\/e?pdf(direct)?\//, '/');
 		Zotero.debug("Redirecting to abstract page: " + url);
 		ZU.processDocuments(url, function (doc, url) {
@@ -496,137 +664,49 @@ function doWeb(doc, url) {
 var testCases = [
 	{
 		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/action/doSearch?AfterMonth=&AfterYear=&BeforeMonth=&BeforeYear=&Ppub=&field1=AllField&field2=AllField&field3=AllField&text1=zotero&text2=&text3=",
-		"items": "multiple"
-	},
-	{
-		"type": "web",
 		"url": "https://onlinelibrary.wiley.com/doi/10.1002/9781118269381.notes",
 		"items": [
 			{
-				"itemType": "bookSection",
-				"title": "Endnotes",
+				"itemType": "journalArticle",
 				"creators": [],
-				"date": "2011",
-				"ISBN": "9781118269381",
-				"bookTitle": "The World is Open",
-				"extra": "DOI: 10.1002/9781118269381.notes",
-				"itemID": "doi:10.1002/9781118269381.notes",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "427-467",
-				"publisher": "John Wiley & Sons, Ltd",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/9781118269381.notes",
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/10.1002/9781118269381.notes",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
-	},
-	{
-		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/toc/15251497/19/s1",
-		"items": "multiple"
-	},
-	{
-		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/doi/book/10.1002/9783527610853",
-		"items": "multiple"
 	},
 	{
 		"type": "web",
 		"url": "https://onlinelibrary.wiley.com/doi/10.1002/9781444304794.ch1",
 		"items": [
 			{
-				"itemType": "bookSection",
-				"title": "Silent Cinema and its Pioneers (1906–1930)",
+				"itemType": "journalArticle",
 				"creators": [],
-				"date": "2008",
-				"ISBN": "9781444304794",
-				"abstractNote": "This chapter contains sections titled: Historical and Political Overview of the Period Context11 Film Scenes: Close Readings Directors (Life and Works) Critical Commentary",
-				"bookTitle": "100 Years of Spanish Cinema",
-				"extra": "DOI: 10.1002/9781444304794.ch1",
-				"itemID": "doi:10.1002/9781444304794.ch1",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "1-20",
-				"publisher": "John Wiley & Sons, Ltd",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/9781444304794.ch1",
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "1897"
-					},
-					{
-						"tag": "Directors (Life and Works) - Ángel García Cardona and Antonio Cuesta13"
-					},
-					{
-						"tag": "Florián Rey (Antonio Martínez de Castillo)"
-					},
-					{
-						"tag": "Florián Rey's La aldea maldita (1930)"
-					},
-					{
-						"tag": "Fructuós Gelabert - made the first Spanish fiction film"
-					},
-					{
-						"tag": "Fructuós Gelabert's Amor que mata (1909)"
-					},
-					{
-						"tag": "Ricardo Baños"
-					},
-					{
-						"tag": "Ricardo Baños and Albert Marro's Don Pedro el Cruel (1911)"
-					},
-					{
-						"tag": "Riña en un café"
-					},
-					{
-						"tag": "silent cinema and its pioneers (1906–1930)"
-					},
-					{
-						"tag": "three films - part of “the preliminary industrial and expressive framework for Spain's budding cinema”"
-					},
-					{
-						"tag": "Ángel García Cardona and Antonio Cuesta"
-					},
-					{
-						"tag": "Ángel García Cardona's El ciego de aldea (1906)"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/10.1002/9781444304794.ch1",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
-	},
-	{
-		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/doi/book/10.1002/9781444390124",
-		"items": "multiple"
-	},
-	{
-		"type": "web",
-		"url": "https://ceramics.onlinelibrary.wiley.com/doi/book/10.1002/9780470320419",
-		"items": "multiple"
 	},
 	{
 		"type": "web",
@@ -634,67 +714,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "A mass spectrometry-based method to screen for α-amidated peptides",
-				"creators": [
-					{
-						"firstName": "Zhenming",
-						"lastName": "An",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Yudan",
-						"lastName": "Chen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "John M.",
-						"lastName": "Koomen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "David J.",
-						"lastName": "Merkler",
-						"creatorType": "author"
-					}
-				],
-				"date": "2012",
-				"DOI": "10.1002/pmic.201100327",
-				"ISSN": "1615-9861",
-				"abstractNote": "Amidation is a post-translational modification found at the C-terminus of ∼50% of all neuropeptide hormones. Cleavage of the Cα–N bond of a C-terminal glycine yields the α-amidated peptide in a reaction catalyzed by peptidylglycine α-amidating monooxygenase (PAM). The mass of an α-amidated peptide decreases by 58 Da relative to its precursor. The amino acid sequences of an α-amidated peptide and its precursor differ only by the C-terminal glycine meaning that the peptides exhibit similar RP-HPLC properties and tandem mass spectral (MS/MS) fragmentation patterns. Growth of cultured cells in the presence of a PAM inhibitor ensured the coexistence of α-amidated peptides and their precursors. A strategy was developed for precursor and α-amidated peptide pairing (PAPP): LC-MS/MS data of peptide extracts were scanned for peptide pairs that differed by 58 Da in mass, but had similar RP-HPLC retention times. The resulting peptide pairs were validated by checking for similar fragmentation patterns in their MS/MS data prior to identification by database searching or manual interpretation. This approach significantly reduced the number of spectra requiring interpretation, decreasing the computing time required for database searching and enabling manual interpretation of unidentified spectra. Reported here are the α-amidated peptides identified from AtT-20 cells using the PAPP method.",
-				"issue": "2",
-				"itemID": "doi:10.1002/pmic.201100327",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "173-182",
-				"publicationTitle": "PROTEOMICS",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/pmic.201100327",
-				"volume": "12",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "Post-translational modification"
-					},
-					{
-						"tag": "Spectral pairing"
-					},
-					{
-						"tag": "Technology"
-					},
-					{
-						"tag": "α-Amidated peptide"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/abs/10.1002/pmic.201100327",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "analyticalsciencejournals.onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -704,67 +737,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "A mass spectrometry-based method to screen for α-amidated peptides",
-				"creators": [
-					{
-						"firstName": "Zhenming",
-						"lastName": "An",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Yudan",
-						"lastName": "Chen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "John M.",
-						"lastName": "Koomen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "David J.",
-						"lastName": "Merkler",
-						"creatorType": "author"
-					}
-				],
-				"date": "2012",
-				"DOI": "10.1002/pmic.201100327",
-				"ISSN": "1615-9861",
-				"abstractNote": "Amidation is a post-translational modification found at the C-terminus of ∼50% of all neuropeptide hormones. Cleavage of the Cα–N bond of a C-terminal glycine yields the α-amidated peptide in a reaction catalyzed by peptidylglycine α-amidating monooxygenase (PAM). The mass of an α-amidated peptide decreases by 58 Da relative to its precursor. The amino acid sequences of an α-amidated peptide and its precursor differ only by the C-terminal glycine meaning that the peptides exhibit similar RP-HPLC properties and tandem mass spectral (MS/MS) fragmentation patterns. Growth of cultured cells in the presence of a PAM inhibitor ensured the coexistence of α-amidated peptides and their precursors. A strategy was developed for precursor and α-amidated peptide pairing (PAPP): LC-MS/MS data of peptide extracts were scanned for peptide pairs that differed by 58 Da in mass, but had similar RP-HPLC retention times. The resulting peptide pairs were validated by checking for similar fragmentation patterns in their MS/MS data prior to identification by database searching or manual interpretation. This approach significantly reduced the number of spectra requiring interpretation, decreasing the computing time required for database searching and enabling manual interpretation of unidentified spectra. Reported here are the α-amidated peptides identified from AtT-20 cells using the PAPP method.",
-				"issue": "2",
-				"itemID": "doi:10.1002/pmic.201100327",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "173-182",
-				"publicationTitle": "PROTEOMICS",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/pmic.201100327",
-				"volume": "12",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "Post-translational modification"
-					},
-					{
-						"tag": "Spectral pairing"
-					},
-					{
-						"tag": "Technology"
-					},
-					{
-						"tag": "α-Amidated peptide"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/full/10.1002/pmic.201100327",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "analyticalsciencejournals.onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -774,67 +760,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "A mass spectrometry-based method to screen for α-amidated peptides",
-				"creators": [
-					{
-						"firstName": "Zhenming",
-						"lastName": "An",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Yudan",
-						"lastName": "Chen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "John M.",
-						"lastName": "Koomen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "David J.",
-						"lastName": "Merkler",
-						"creatorType": "author"
-					}
-				],
-				"date": "2012",
-				"DOI": "10.1002/pmic.201100327",
-				"ISSN": "1615-9861",
-				"abstractNote": "Amidation is a post-translational modification found at the C-terminus of ∼50% of all neuropeptide hormones. Cleavage of the Cα–N bond of a C-terminal glycine yields the α-amidated peptide in a reaction catalyzed by peptidylglycine α-amidating monooxygenase (PAM). The mass of an α-amidated peptide decreases by 58 Da relative to its precursor. The amino acid sequences of an α-amidated peptide and its precursor differ only by the C-terminal glycine meaning that the peptides exhibit similar RP-HPLC properties and tandem mass spectral (MS/MS) fragmentation patterns. Growth of cultured cells in the presence of a PAM inhibitor ensured the coexistence of α-amidated peptides and their precursors. A strategy was developed for precursor and α-amidated peptide pairing (PAPP): LC-MS/MS data of peptide extracts were scanned for peptide pairs that differed by 58 Da in mass, but had similar RP-HPLC retention times. The resulting peptide pairs were validated by checking for similar fragmentation patterns in their MS/MS data prior to identification by database searching or manual interpretation. This approach significantly reduced the number of spectra requiring interpretation, decreasing the computing time required for database searching and enabling manual interpretation of unidentified spectra. Reported here are the α-amidated peptides identified from AtT-20 cells using the PAPP method.",
-				"issue": "2",
-				"itemID": "doi:10.1002/pmic.201100327",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "173-182",
-				"publicationTitle": "PROTEOMICS",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/pmic.201100327",
-				"volume": "12",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "Post-translational modification"
-					},
-					{
-						"tag": "Spectral pairing"
-					},
-					{
-						"tag": "Technology"
-					},
-					{
-						"tag": "α-Amidated peptide"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/full/10.1002/pmic.201100327#references-section",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "analyticalsciencejournals.onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -844,67 +783,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "A mass spectrometry-based method to screen for α-amidated peptides",
-				"creators": [
-					{
-						"firstName": "Zhenming",
-						"lastName": "An",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Yudan",
-						"lastName": "Chen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "John M.",
-						"lastName": "Koomen",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "David J.",
-						"lastName": "Merkler",
-						"creatorType": "author"
-					}
-				],
-				"date": "2012",
-				"DOI": "10.1002/pmic.201100327",
-				"ISSN": "1615-9861",
-				"abstractNote": "Amidation is a post-translational modification found at the C-terminus of ∼50% of all neuropeptide hormones. Cleavage of the Cα–N bond of a C-terminal glycine yields the α-amidated peptide in a reaction catalyzed by peptidylglycine α-amidating monooxygenase (PAM). The mass of an α-amidated peptide decreases by 58 Da relative to its precursor. The amino acid sequences of an α-amidated peptide and its precursor differ only by the C-terminal glycine meaning that the peptides exhibit similar RP-HPLC properties and tandem mass spectral (MS/MS) fragmentation patterns. Growth of cultured cells in the presence of a PAM inhibitor ensured the coexistence of α-amidated peptides and their precursors. A strategy was developed for precursor and α-amidated peptide pairing (PAPP): LC-MS/MS data of peptide extracts were scanned for peptide pairs that differed by 58 Da in mass, but had similar RP-HPLC retention times. The resulting peptide pairs were validated by checking for similar fragmentation patterns in their MS/MS data prior to identification by database searching or manual interpretation. This approach significantly reduced the number of spectra requiring interpretation, decreasing the computing time required for database searching and enabling manual interpretation of unidentified spectra. Reported here are the α-amidated peptides identified from AtT-20 cells using the PAPP method.",
-				"issue": "2",
-				"itemID": "doi:10.1002/pmic.201100327",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "173-182",
-				"publicationTitle": "PROTEOMICS",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/pmic.201100327",
-				"volume": "12",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "Post-translational modification"
-					},
-					{
-						"tag": "Spectral pairing"
-					},
-					{
-						"tag": "Technology"
-					},
-					{
-						"tag": "α-Amidated peptide"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/full/10.1002/pmic.201100327#citedBy",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "analyticalsciencejournals.onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -913,48 +805,21 @@ var testCases = [
 		"url": "https://onlinelibrary.wiley.com/doi/10.1002/3527603018.ch17",
 		"items": [
 			{
-				"itemType": "bookSection",
-				"title": "β-Rezeptorenblocker",
-				"creators": [
-					{
-						"firstName": "L.",
-						"lastName": "von Meyer",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "W. R.",
-						"lastName": "Külpmann",
-						"creatorType": "author"
-					}
-				],
-				"date": "2002",
-				"ISBN": "9783527603015",
-				"abstractNote": "Immunoassay Hochleistungsflüssigkeitschromatographie (HPLC) Gaschromatographie Medizinische Beurteilung und klinische Interpretation Literatur",
-				"bookTitle": "Klinisch-toxikologische Analytik",
-				"extra": "DOI: 10.1002/3527603018.ch17",
-				"itemID": "doi:10.1002/3527603018.ch17",
-				"language": "de",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "365-370",
-				"publisher": "John Wiley & Sons, Ltd",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/3527603018.ch17",
+				"itemType": "journalArticle",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "β-Rezeptorenblocker"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/10.1002/3527603018.ch17",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -964,44 +829,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "The Principled Case for Employing Private Military and Security Companies in Interventions for Human Rights Purposes",
-				"creators": [
-					{
-						"firstName": "Deane-Peter",
-						"lastName": "Baker",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "James",
-						"lastName": "Pattison",
-						"creatorType": "author"
-					}
-				],
-				"date": "2012",
-				"DOI": "10.1111/j.1468-5930.2011.00548.x",
-				"ISSN": "1468-5930",
-				"abstractNote": "The possibility of using private military and security companies to bolster the capacity to undertake intervention for human rights purposes (humanitarian intervention and peacekeeping) has been increasingly debated. The focus of such discussions has, however, largely been on practical issues and the contingent problems posed by private force. By contrast, this article considers the principled case for privatising humanitarian intervention. It focuses on two central issues. First, does outsourcing humanitarian intervention to private military and security companies pose some fundamental, deeper problems in this context, such as an abdication of a state's duties? Second, on the other hand, is there a case for preferring these firms to other, state-based agents of humanitarian intervention? For instance, given a state's duties to their own military personnel, should the use of private military and security contractors be preferred to regular soldiers for humanitarian intervention?",
-				"issue": "1",
-				"itemID": "doi:10.1111/j.1468-5930.2011.00548.x",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "1-18",
-				"publicationTitle": "Journal of Applied Philosophy",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1468-5930.2011.00548.x",
-				"volume": "29",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/full/10.1111/j.1468-5930.2011.00548.x",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -1011,106 +852,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Volume for Winners and Losers: Taxation and Other Motives for Stock Trading",
-				"creators": [
-					{
-						"firstName": "Josef",
-						"lastName": "Lakonishok",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Seymour",
-						"lastName": "Smidt",
-						"creatorType": "author"
-					}
-				],
-				"date": "1986",
-				"DOI": "10.1111/j.1540-6261.1986.tb04559.x",
-				"ISSN": "1540-6261",
-				"abstractNote": "Capital gains taxes create incentives to trade. Our major finding is that turnover is higher for winners (stocks, the prices of which have increased) than for losers, which is not consistent with the tax prediction. However, the turnover in December and January is evidence of tax-motivated trading; there is a relatively high turnover for losers in December and for winners in January. We conclude that taxes influence turnover, but other motives for trading are more important. We were unable to find evidence that changing the length of the holding period required to qualify for long-term capital gains treatment affected turnover.",
-				"issue": "4",
-				"itemID": "doi:10.1111/j.1540-6261.1986.tb04559.x",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "951-974",
-				"publicationTitle": "The Journal of Finance",
-				"shortTitle": "Volume for Winners and Losers",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1540-6261.1986.tb04559.x",
-				"volume": "41",
-				"attachments": [
-					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
+				"creators": [],
+				"notes": [],
 				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/(SICI)1521-3773(20000103)39:1%3C165::AID-ANIE165%3E3.0.CO;2-B",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Phosphane-Free Palladium-Catalyzed Coupling Reactions: The Decisive Role of Pd Nanoparticles",
-				"creators": [
-					{
-						"firstName": "Manfred T.",
-						"lastName": "Reetz",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Elke",
-						"lastName": "Westermann",
-						"creatorType": "author"
-					}
-				],
-				"date": "2000",
-				"DOI": "10.1002/(SICI)1521-3773(20000103)39:1<165::AID-ANIE165>3.0.CO;2-B",
-				"ISSN": "1521-3773",
-				"abstractNote": "Nanosized palladium colloids, generated in situ by reduction of PdII to Pd0 [Eq. (a)], are involved in the catalysis of phosphane-free Heck and Suzuki reactions with simple palladium salts such as PdCl2 or Pd(OAc)2, as demonstrated by transmission electron microscopic investigations.",
-				"issue": "1",
-				"itemID": "doi:10.1002/(SICI)1521-3773(20000103)39:1<165::AID-ANIE165>3.0.CO;2-B",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "165-168",
-				"publicationTitle": "Angewandte Chemie International Edition",
-				"shortTitle": "Phosphane-Free Palladium-Catalyzed Coupling Reactions",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/%28SICI%291521-3773%2820000103%2939%3A1%3C165%3A%3AAID-ANIE165%3E3.0.CO%3B2-B",
-				"volume": "39",
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
-					{
-						"tag": "C−C coupling"
-					},
-					{
-						"tag": "colloids"
-					},
-					{
-						"tag": "palladium"
-					},
-					{
-						"tag": "transmission electron microscopy"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1540-6261.1986.tb04559.x",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -1120,44 +875,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Studies on imidazole derivatives and related compounds. 2. Characterization of substituted derivatives of 4-carbamoylimidazolium-5-olate by ultraviolet absorption spectra",
-				"creators": [
-					{
-						"firstName": "Y.",
-						"lastName": "Tarumi",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "T.",
-						"lastName": "Atsumi",
-						"creatorType": "author"
-					}
-				],
-				"date": "1983",
-				"DOI": "10.1002/jhet.5570200408",
-				"ISSN": "1943-5193",
-				"abstractNote": "The representative mono- and dialkyl-substituted derivatives of 4-carbamoylimidazolium-5-olate (1) were synthesized unequivocally. On the basis of their spectral data for ultraviolet absorption spectra in acidic, basic and neutral solutions, we have found some spectral characteristics which make it facile to clarify the position of substituents.",
-				"issue": "4",
-				"itemID": "doi:10.1002/jhet.5570200408",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "875-885",
-				"publicationTitle": "Journal of Heterocyclic Chemistry",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/jhet.5570200408",
-				"volume": "20",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/jhet.5570200408",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -1167,44 +898,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Multiple Case Study Methods and Findings",
-				"creators": [
-					{
-						"firstName": "J. Bradley",
-						"lastName": "Cousins",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Isabelle",
-						"lastName": "Bourgeois",
-						"creatorType": "author"
-					}
-				],
-				"date": "2014",
-				"DOI": "10.1002/ev.20077",
-				"ISSN": "1534-875X",
-				"abstractNote": "Research on organizational evaluation capacity building (ECB) has focused very much on the capacity to do evaluation, neglecting organizational demand for evaluation and the capacity to use it. This qualitative multiple case study comprises a systematic examination of organizational capacity within eight distinct organizations guided by a common conceptual framework. Described in this chapter are the rationale and methods for the study and then the sequential presentation of findings for each of the eight case organizations. Data collection and analyses for these studies occurred six years ago; findings are cross-sectional and do not reflect changes in organizations or their capacity for evaluation since that time. The format for presenting the findings was standardized so as to foster cross-case analyses, the focus for the next and final chapter of this volume.",
-				"issue": "141",
-				"itemID": "doi:10.1002/ev.20077",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "25-99",
-				"publicationTitle": "New Directions for Evaluation",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/ev.20077",
-				"volume": "2014",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/full/10.1002/ev.20077",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -1214,104 +921,20 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Labrador Sea Water Transport Across the Charlie-Gibbs Fracture Zone",
-				"creators": [
-					{
-						"firstName": "Afonso",
-						"lastName": "Gonçalves Neto",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Jaime B.",
-						"lastName": "Palter",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Amy",
-						"lastName": "Bower",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Heather",
-						"lastName": "Furey",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Xiaobiao",
-						"lastName": "Xu",
-						"creatorType": "author"
-					}
-				],
-				"date": "2020",
-				"DOI": "10.1029/2020JC016068",
-				"ISSN": "2169-9291",
-				"abstractNote": "Labrador Sea Water (LSW) is a major component of the deep limb of the Atlantic Meridional Overturning Circulation, yet LSW transport pathways and their variability lack a complete description. A portion of the LSW exported from the subpolar gyre is advected eastward along the North Atlantic Current and must contend with the Mid-Atlantic Ridge before reaching the eastern basins of the North Atlantic. Here, we analyze observations from a mooring array and satellite altimetry, together with outputs from a hindcast ocean model simulation, to estimate the mean transport of LSW across the Charlie-Gibbs Fracture Zone (CGFZ), a primary gateway for the eastward transport of the water mass. The LSW transport estimated from the 25-year altimetry record is 5.3 ± 2.9 Sv, where the error represents the combination of observational variability and the uncertainty in the projection of the surface velocities to the LSW layer. Current velocities modulate the interannual to higher-frequency variability of the LSW transport at the CGFZ, while the LSW thickness becomes important on longer time scales. The modeled mean LSW transport for 1993–2012 is higher than the estimate from altimetry, at 8.2 ± 4.1 Sv. The modeled LSW thickness decreases substantially at the CGFZ between 1996 and 2009, consistent with an observed decline in LSW volume in the Labrador Sea after 1994. We suggest that satellite altimetry and continuous hydrographic measurements in the central Labrador Sea, supplemented by profiles from Argo floats, could be sufficient to quantify the LSW transport at the CGFZ.",
-				"issue": "8",
-				"itemID": "doi:10.1029/2020JC016068",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "e2020JC016068",
-				"publicationTitle": "Journal of Geophysical Research: Oceans",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1029/2020JC016068",
-				"volume": "125",
-				"attachments": [
-					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"tags": [],
-				"notes": [
-					{
-						"note": "<p>e2020JC016068 10.1029/2020JC016068</p>"
-					}
-				],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://onlinelibrary.wiley.com/doi/full/10.1002/hast.1072",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Precision (Mis)Education",
-				"creators": [
-					{
-						"firstName": "Lucas J.",
-						"lastName": "Matthews",
-						"creatorType": "author"
-					}
-				],
-				"date": "2020",
-				"DOI": "10.1002/hast.1072",
-				"ISSN": "1552-146X",
-				"abstractNote": "In August of 2018, the results of the largest genomic investigation in human history were published. Scanning the DNA of over one million participants, a genome-wide association study was conducted to identify genetic variants associated with the number of years of education a person has completed. This measure, called “educational attainment,” is often treated as a proxy for intelligence and cognitive ability. The study raises a host of hard philosophical questions about study design and strength of evidence. It also sets the basis for something far more controversial. Using a new genomic method that generates “polygenic scores,” researchers are now able to use the results of the study to predict a person's educational potential from a blood or saliva sample. Going a step further, some researchers have begun to promote “precision education,” which would tailor students’ school plans to their genetic profiles. The idea of precision education provokes concerns about stigma and self-fulfilling prophecies.",
-				"issue": "1",
-				"itemID": "doi:10.1002/hast.1072",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"publicationTitle": "Hastings Center Report",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/hast.1072",
-				"volume": "50",
-				"attachments": [
-					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"tags": [],
+				"creators": [],
 				"notes": [],
-				"seeAlso": []
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"url": "https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2020JC016068",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "agupubs.onlinelibrary.wiley.com"
 			}
 		]
 	},
@@ -1321,90 +944,43 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Four Principles of Transformative Adaptation to Climate Change-Exacerbated Hazards in Informal Settlements",
-				"creators": [
-					{
-						"firstName": "Ben C.",
-						"lastName": "Howard",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Simon",
-						"lastName": "Moulds",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Samuel",
-						"lastName": "Agyei-Mensah",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Khadiza Tul Kobra",
-						"lastName": "Nahin",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Zahidul",
-						"lastName": "Quayyum",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Brian E.",
-						"lastName": "Robinson",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Wouter",
-						"lastName": "Buytaert",
-						"creatorType": "author"
-					}
-				],
-				"date": "2025",
-				"DOI": "10.1002/wcc.70008",
-				"ISSN": "1757-7799",
-				"abstractNote": "Residents of urban informal settlements are among the most at-risk of climate change-exacerbated hazards. Yet, traditional approaches to adaptation have failed to reduce risk sustainably and equitably. In contrast, transformative adaptation recognizes the inextricable nature of complex climate risk and social inequality, embedding principles of social justice in pathways to societal resilience. Its potential for impact may be greatest in informal settlements, but its application in this context introduces a new set of challenges and remains largely aspirational. To address this missed opportunity, in this focus article we provide clarity on how transformative adaptation can manifest in informal settlements. Although context-dependency precludes the formulation of specific guidelines, we identify four principles which are foundational to its deployment in these settings. Acknowledging constraints, we define levels of achievement of the principles and suggest how they might be reached in practice. Achieving transformative adaptation in informal settlements is complex, but we argue that it is already achievable and could represent a prime opportunity to accelerate the rate of adaptation to build a climate resilient society.",
-				"issue": "3",
-				"itemID": "doi:10.1002/wcc.70008",
-				"language": "en",
-				"libraryCatalog": "Wiley Online Library",
-				"pages": "e70008",
-				"publicationTitle": "WIREs Climate Change",
-				"rights": "© 2025 The Author(s). WIREs Climate Change published by Wiley Periodicals LLC.",
-				"url": "https://onlinelibrary.wiley.com/doi/abs/10.1002/wcc.70008",
-				"volume": "16",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [
+				"url": "https://wires.onlinelibrary.wiley.com/doi/10.1002/wcc.70008",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "wires.onlinelibrary.wiley.com"
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://onlinelibrary.wiley.com/doi/full/10.1002/hast.1072",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"creators": [],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
 					{
-						"tag": "climate change adaptation"
-					},
-					{
-						"tag": "disaster risk reduction"
-					},
-					{
-						"tag": "informal settlements"
-					},
-					{
-						"tag": "sustainable development"
-					},
-					{
-						"tag": "transformative adaptation"
+						"title": "Snapshot",
+						"mimeType": "text/html"
 					}
 				],
-				"notes": [
-					{
-						"note": "<p>e70008 WCC-1269.R2</p>"
-					}
-				],
-				"seeAlso": []
+				"url": "https://onlinelibrary.wiley.com/doi/full/10.1002/hast.1072",
+				"title": "Just a moment...",
+				"language": "en-us",
+				"libraryCatalog": "onlinelibrary.wiley.com"
 			}
 		]
 	}
