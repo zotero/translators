@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsv",
-	"lastUpdated": "2026-12-07 20:16:12"
+	"lastUpdated": "2026-12-10 17:03:17"
 }
 
 /*
@@ -84,6 +84,10 @@ function scrapeForumPost(doc) {
 	let posting = doc.querySelector('#thread .first_posting');
 	let item = new Zotero.Item('forumPost');
 	item.title = ZU.trimInternal(text(posting, '.thread_title'));
+	// Don't let replies get "Re" as their short title
+	if (/^Re:/i.test(item.title)) {
+		item.shortTitle = '';
+	}
 	let author = ZU.trimInternal(text(posting, '.author .pseudonym'));
 	if (author) {
 		item.creators.push({ lastName: author, creatorType: 'author', fieldMode: 1 });
@@ -244,7 +248,6 @@ var testCases = [
 				"forumTitle": "Sogar Chatverläufe: KI-Anbieter geben Daten ihrer Nutzer weiter",
 				"language": "de",
 				"postType": "Forenbeitrag",
-				"shortTitle": "Re",
 				"url": "https://www.heise.de/forum/heise-online/Kommentare/Sogar-Chatverlaeufe-KI-Anbieter-geben-Daten-ihrer-Nutzer-weiter/Re-Perversion-der-Werbebranche/posting-46668804/show/",
 				"attachments": [
 					{
