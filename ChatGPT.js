@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2025-10-27 15:38:43"
+	"lastUpdated": "2026-12-10 16:37:00"
 }
 
 /*
@@ -81,8 +81,8 @@ async function doWeb(doc, url) {
 
 async function enrichItemWithAPI(doc, url, item) {
 	let dataScript = [...doc.querySelectorAll('script')]
-		.find(script => script.textContent.startsWith('window.__reactRouterContext.streamController.enqueue('))
-		.textContent;
+		.map(script => script.textContent)
+		.find(text => text.startsWith('window.__reactRouterContext.streamController.enqueue(')) || '';
 	let extract = (key) => {
 		let formattedKey = `\\"${key}\\",\\"`;
 		let keyIndex = dataScript.indexOf(formattedKey);
@@ -94,6 +94,15 @@ async function enrichItemWithAPI(doc, url, item) {
 	let deviceID = extract('WebAnonymousCookieID');
 	let accessToken = extract('accessToken');
 	let clientVersion = doc.documentElement.dataset.build;
+	if (!accessToken && url.includes('/c/')) {
+		try {
+			accessToken = (await requestJSON('/api/auth/session')).accessToken;
+		}
+		catch (e) {
+			Zotero.debug('Unable to get access token');
+			Zotero.debug(e);
+		}
+	}
 
 	let id = url.match(/\/(?:c|share)\/([^#?/]+)/)[1];
 	let apiSlug;
@@ -105,21 +114,35 @@ async function enrichItemWithAPI(doc, url, item) {
 	}
 
 	let apiURL = '/backend-api/' + apiSlug;
-	let headers = {
-		'OAI-Language': language,
-		'OAI-Device-Id': deviceID,
-		'OAI-Client-Version': clientVersion,
-	};
+	let headers = {};
+	if (language) headers['OAI-Language'] = language;
+	if (deviceID) headers['OAI-Device-Id'] = deviceID;
+	if (clientVersion) headers['OAI-Client-Version'] = clientVersion;
 	if (accessToken) {
 		headers.Authorization = `Bearer ${accessToken}`;
 	}
 	
 	let json = await requestJSON(apiURL, { headers });
+	if (!json || !json.title) {
+		// e.g. a 404 with an error body -- keep the page title
+		Zotero.debug('Conversation API request failed: ' + JSON.stringify(json));
+		return;
+	}
 	item.title = json.title;
 	let date = new Date((json.update_time || json.create_time) * 1000);
-	item.date = ZU.strToISO(date.toISOString());
-	if (json.model) {
-		item.websiteTitle += ` (${json.model.title})`;
+	if (!isNaN(date)) {
+		item.date = ZU.strToISO(date.toISOString());
+	}
+	let model = json.model && json.model.title;
+	if (!model && json.mapping && json.mapping[json.current_node]) {
+		let message = json.mapping[json.current_node].message;
+		let slug = message && message.metadata && message.metadata.model_slug;
+		if (slug) {
+			model = slug.replace(/^gpt/i, 'GPT');
+		}
+	}
+	if (model) {
+		item.websiteTitle += ` (${model})`;
 	}
 
 	if (url.includes('/c/')) {
@@ -130,7 +153,7 @@ async function enrichItemWithAPI(doc, url, item) {
 			let share = shares.find(share => share.conversation_id === id);
 			if (share) {
 				Zotero.debug('Conversation has been shared as ' + share.id);
-				if (new Date(share.update_time) >= date) {
+				if (!isNaN(date) && new Date(share.update_time) >= date) {
 					Zotero.debug('Share is up to date');
 					item.url = `https://chatgpt.com/share/${share.id}`;
 				}
@@ -165,7 +188,7 @@ var testCases = [
 						"fieldMode": 1
 					}
 				],
-				"date": "2025-10-24",
+				"date": "2025-10-27",
 				"url": "https://chatgpt.com/share/68fa640b-9fc8-8013-a803-3d5241df6556",
 				"websiteTitle": "ChatGPT (GPT-5)",
 				"websiteType": "Generative AI chat",
