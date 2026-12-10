@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-01-05 17:45:40"
+	"lastUpdated": "2026-12-10 16:23:35"
 }
 
 /*
@@ -38,7 +38,12 @@
 
 // These always seem to take the form `/wos/woscc/summary/<qid>/[<unused id>/]<sortBy>/[...]`,
 // but we'll be tolerant
-const SEARCH_RE = /\/(?<qid>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-[0-9a-f]+)?)\/(?:[0-9a-f-]+\/)?(?<sortBy>[^#?/]+)/;
+const SEARCH_RE = /\/(?<qid>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-[0-9a-f]+)?)\/(?:[0-9a-f-]+\/)?(?<sortBy>[^#?/]+)(?:\/(?<page>\d+))?/;
+
+function isLazySearchPage(doc, url) {
+	return url.includes('/summary/') && SEARCH_RE.test(url)
+		&& !!doc.querySelector('app-record, app-summary-title');
+}
 
 function detectWeb(doc, url) {
 	if (url.includes('/full-record/') && getItemID(url) && doc.querySelector('app-full-record-export-option')) {
@@ -59,8 +64,7 @@ function detectWeb(doc, url) {
 			return "journalArticle";
 		}
 	}
-	else if (doc.querySelector('app-records-list > app-record') && SEARCH_RE.test(url)
-			|| getSearchResults(doc, true)) {
+	else if (isLazySearchPage(doc, url) || getSearchResults(doc, true)) {
 		return "multiple";
 	}
 	Z.monitorDOMChanges(doc.querySelector('app-wos'));
@@ -71,12 +75,13 @@ function detectWeb(doc, url) {
 // export the full result set instead of scraping
 // URLs from the DOM
 async function getSearchResultsLazy(doc, url) {
-	let [, qid, sortBy] = url.match(SEARCH_RE);
+	let { qid, sortBy, page } = url.match(SEARCH_RE).groups;
 	Z.debug('Export params:');
-	Z.debug({ qid, sortBy });
-	let markFrom = parseInt(text(doc, 'app-records-list > app-record .mdc-label'));
+	Z.debug({ qid, sortBy, page });
+	let markFrom = parseInt(text(doc, 'app-record .mdc-label'));
 	if (isNaN(markFrom)) {
-		markFrom = 1;
+		// Default page size is 50
+		markFrom = (parseInt(page) || 1) * 50 - 49;
 	}
 	let markTo = parseInt(text(doc, '.tab-results-count').replace(/[,.\s]/g, ''));
 	if (isNaN(markTo) || markTo - markFrom > 49) {
@@ -133,7 +138,7 @@ async function doWeb(doc, url) {
 	if (detectWeb(doc, url) == 'multiple') {
 		// If it's a lazy-loaded search page, use getSearchResultsLazy(),
 		// which returns full items
-		if (doc.querySelector('app-records-list > app-record') && SEARCH_RE.test(url)) {
+		if (isLazySearchPage(doc, url)) {
 			let items = await getSearchResultsLazy(doc, url);
 			let filteredItems = await Zotero.selectItems(
 				Object.fromEntries(items.entries())
