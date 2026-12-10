@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-07-21 15:28:37"
+	"lastUpdated": "2026-12-10 17:01:25"
 }
 
 /*
@@ -79,36 +79,18 @@ async function doWeb(doc, url) {
 }
 
 async function scrape(doc, url = doc.location.href) {
-	let risURL = "/action/downloadCitation";
 	let doi = ZU.xpathText(doc, '//meta[@name="dc.Identifier" and @scheme="doi"]/@content');
 	if (!doi) {
 		doi = url.match(/10\.[^?#]+/)[0];
 	}
-	let post = "doi=" + encodeURIComponent(doi) + "&include=abs&format=ris&direct=false&submit=Download+Citation";
-	let pdfurl = "/doi/pdf/" + doi;
-	let tags = doc.querySelectorAll('div.abstractKeywords a');
-	// Z.debug(pdfurl);
-	// Z.debug(post);
-	let options = { method: "POST", body: post };
-	let text = await requestText(risURL, options);
-	// The publication date is saved in DA and the date first
-	// appeared online is in Y1. Thus, we want to prefer DA over T1
-	// and will therefore simply delete the later in cases both
-	// dates are present.
-	// Z.debug(text);
-	if (text.includes("DA  - ")) {
-		text = text.replace(/Y1[ ]{2}- .*\r?\n/, '');
-	}
-
-	let translator = Zotero.loadTranslator("import");
-	translator.setTranslator("32d59d2d-b65a-4da4-b0a3-bdd3cfb979e7");
-	translator.setString(text);
+	let translator = await getRISTranslator(doi);
+	let keywords = attr(doc, 'meta[name="dc.Subject"]', 'content');
 	translator.setHandler("itemDone", (_obj, item) => {
 		// The subtitle will be neglected in RIS and is only present in
 		// the website itself. Moreover, there can be problems with
 		// encodings of apostrophs.
-		let subtitle = ZU.xpathText(doc, '//div[contains(@class, "publicationContentSubTitle")]/h1');
-		let title = ZU.xpathText(doc, '//div[contains(@class, "publicationContentTitle")]/h1');
+		let title = attr(doc, 'meta[name="dc.Title"]', 'content');
+		let subtitle = attr(doc, 'meta[name="dc.Title.Subtitle"]', 'content');
 		if (title) {
 			item.title = title.trim();
 			if (subtitle) {
@@ -117,17 +99,19 @@ async function scrape(doc, url = doc.location.href) {
 		}
 		// The encoding of apostrophs in the RIS are incorrect and
 		// therefore we extract the abstract again from the website.
-		let abstract = doc.querySelector("#abstract");
+		let abstract = getAbstract(doc);
 		if (abstract) {
-			item.abstractNote = abstract.innerText.replace(/^Abstract/, "").replace(/:\n/g, ": ").trim();
+			item.abstractNote = abstract;
 		}
 
-		for (let tag of tags) {
-			item.tags.push(tag.textContent);
+		if (keywords) {
+			for (let keyword of keywords.split(/\s*;\s*/)) {
+				if (keyword) item.tags.push(keyword);
+			}
 		}
 		// Workaround while Sage hopefully fixes RIS for authors
 		for (let i = 0; i < item.creators.length; i++) {
-			if (!item.creators[i].firstName) {
+			if (!item.creators[i].firstName && item.creators[i].fieldMode != 1) {
 				let type = item.creators[i].creatorType;
 				let comma = item.creators[i].lastName.includes(",");
 				item.creators[i] = ZU.cleanAuthor(item.creators[i].lastName, type, comma);
@@ -135,15 +119,51 @@ async function scrape(doc, url = doc.location.href) {
 		}
 
 		item.notes = [];
-		item.language = ZU.xpathText(doc, '//meta[@name="dc.Language"]/@content');
-		item.attachments.push({
-			url: pdfurl,
+		item.language = attr(doc, 'meta[name="dc.Language"]', 'content').toLowerCase() || item.language;
+		item.libraryCatalog = "SAGE Journals";
+		item.attachments = [{
+			url: "/doi/pdf/" + doi,
 			title: "Full Text PDF",
 			mimeType: "application/pdf"
-		});
+		}];
 		item.complete();
 	});
 	await translator.translate();
+}
+
+function getAbstract(doc) {
+	let parts = [];
+	for (let elem of doc.querySelectorAll('#abstract > :not(h2)')) {
+		// Structured abstracts have a heading for each section
+		let heading = elem.querySelector(':scope > h3, :scope > h4');
+		let body = [...elem.children].filter(child => child != heading)
+			.map(child => ZU.trimInternal(child.textContent))
+			.join(' ');
+		if (heading) {
+			parts.push(ZU.trimInternal(heading.textContent) + ': ' + body);
+		}
+		else {
+			parts.push(ZU.trimInternal(elem.textContent));
+		}
+	}
+	return parts.filter(Boolean).join('\n');
+}
+
+async function getRISTranslator(doi) {
+	let post = "doi=" + encodeURIComponent(doi) + "&include=abs&format=ris&direct=false&submit=Download+Citation";
+	let text = await requestText("/action/downloadCitation", { method: "POST", body: post });
+	// The publication date is saved in DA and the date first
+	// appeared online is in Y1. Thus, we want to prefer DA over Y1
+	// and will therefore simply delete the latter in cases both
+	// dates are present.
+	if (text.includes("DA  - ")) {
+		text = text.replace(/Y1[ ]{2}- .*\r?\n/, '');
+	}
+	let translator = Zotero.loadTranslator("import");
+	// RIS
+	translator.setTranslator("32d59d2d-b65a-4da4-b0a3-bdd3cfb979e7");
+	translator.setString(text);
+	return translator;
 }
 
 /** BEGIN TEST CASES **/
@@ -179,7 +199,17 @@ var testCases = [
 						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "emotion regulation"
+					},
+					{
+						"tag": "facial expression"
+					},
+					{
+						"tag": "facial feedback"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
@@ -214,12 +244,11 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "August 1, 2015",
+				"date": "2015-08-01",
 				"DOI": "10.1177/0954408914525387",
 				"ISSN": "0954-4089",
-				"abstractNote": "A low cost powder flowability tester for industry has been developed at The Wolfson Centre for Bulk Solids Handling Technology, University of Greenwich in collaboration with Brookfield Engineering and four food manufacturers: Cadbury, Kerry Ingredients, GSK and United Biscuits. Anticipated uses of the tester are primarily for quality control and new product development, but it can also be used for storage vessel design., This paper presents the preliminary results from ‘round robin’ trials undertaken with the powder flow tester using the BCR limestone (CRM-116) standard test material. The mean flow properties have been compared to published data found in the literature for the other shear testers.",
+				"abstractNote": "A low cost powder flowability tester for industry has been developed at The Wolfson Centre for Bulk Solids Handling Technology, University of Greenwich in collaboration with Brookfield Engineering and four food manufacturers: Cadbury, Kerry Ingredients, GSK and United Biscuits. Anticipated uses of the tester are primarily for quality control and new product development, but it can also be used for storage vessel design.\nThis paper presents the preliminary results from ‘round robin’ trials undertaken with the powder flow tester using the BCR limestone (CRM-116) standard test material. The mean flow properties have been compared to published data found in the literature for the other shear testers.",
 				"issue": "3",
-				"journalAbbreviation": "Proceedings of the Institution of Mechanical Engineers, Part E: Journal of Process Mechanical Engineering",
 				"language": "en",
 				"libraryCatalog": "SAGE Journals",
 				"pages": "215-230",
@@ -297,12 +326,11 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "October 1, 2016",
+				"date": "2016-10-01",
 				"DOI": "10.1177/1541204015581389",
 				"ISSN": "1541-2040",
 				"abstractNote": "Moffitt’s taxonomy remains an influential theoretical framework within criminology. Despite much empirical scrutiny, comparatively less time has been spent testing the snares component of Moffitt’s work. Specifically, are there factors that might engender continued criminal involvement for individuals otherwise likely to desist? The current study tested whether gang membership increased the odds of contact with the justice system for each of the offender groups specified in Moffitt’s original developmental taxonomy. Our findings provided little evidence that gang membership increased the odds of either adolescence-limited or life-course persistent offenders being processed through the criminal justice system. Moving forward, scholars may wish to shift attention to alternative variables—beyond gang membership—when testing the snares hypothesis.",
 				"issue": "4",
-				"journalAbbreviation": "Youth Violence and Juvenile Justice",
 				"language": "en",
 				"libraryCatalog": "SAGE Journals",
 				"pages": "335-349",
@@ -366,7 +394,23 @@ var testCases = [
 						"mimeType": "application/pdf"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "automobility"
+					},
+					{
+						"tag": "path dependence"
+					},
+					{
+						"tag": "technology"
+					},
+					{
+						"tag": "time-space"
+					},
+					{
+						"tag": "tipping point"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
@@ -398,7 +442,7 @@ var testCases = [
 				],
 				"date": "2022-09-01",
 				"DOI": "10.1177/1071181322661302",
-				"ISSN": "2169-5067",
+				"ISSN": "1071-1813",
 				"abstractNote": "Data sharing across disciplines helps to build collaboration, and advance research. With recent development in data-driven models, there is an unprecedented need for data. However, data collected from human research subjects are required to follow proper ethical guidelines. Researchers have an obligation to protect the privacy of research participants and address ethical and safety concerns when data contains personally identifying information (PII). This paper addresses this problem with a focus on sharing drivers’ face videos for transportation research. The paper first gives an overview of the multitude of problems that are associated with sharing drivers’ videos. Then it demonstrates the possible directions for data sharing by de-identifying drivers’ faces using artificial intelligence-based techniques. The results achieved through the proposed techniques were evaluated qualitatively and quantitatively to prove the validity of the suggested methods. We specifically demonstrated how face-swapping algorithms can effectively de-identify faces while still preserving important attributes related to human factor research including eye movements, head movements, mouth movements, etc. Finally, we discuss possible measures to share such de-identified videos with the greater research community.",
 				"issue": "1",
 				"language": "en",
@@ -424,6 +468,106 @@ var testCases = [
 		"type": "web",
 		"url": "https://journals.sagepub.com/action/doSearch?field1=AllField&text1=%28%28%22violence%22%29+AND+%28%22women%22%29+AND+%28%22floods%22%29%29+OR+%28%28%22violence+against+women%22%29+AND+%28%22floods%22%29%29&field2=AllField&text2=&publication=&Ppub=&access=user&startPage=&ContentItemType=research-article",
 		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://journals.sagepub.com/doi/10.1177/0333102418759786",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "ARISE: A Phase 3 randomized trial of erenumab for episodic migraine",
+				"creators": [
+					{
+						"lastName": "Dodick",
+						"firstName": "David W",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Ashina",
+						"firstName": "Messoud",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Brandes",
+						"firstName": "Jan Lewis",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Kudrow",
+						"firstName": "David",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Lanteri-Minet",
+						"firstName": "Michel",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Osipova",
+						"firstName": "Vera",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Palmer",
+						"firstName": "Kerry",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Picard",
+						"firstName": "Hernan",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Mikol",
+						"firstName": "Daniel D",
+						"creatorType": "author"
+					},
+					{
+						"lastName": "Lenz",
+						"firstName": "Robert A",
+						"creatorType": "author"
+					}
+				],
+				"date": "2018-05-01",
+				"DOI": "10.1177/0333102418759786",
+				"ISSN": "0333-1024",
+				"abstractNote": "Background: Calcitonin gene-related peptide plays an important role in migraine pathophysiology. Erenumab, a human monoclonal antibody that inhibits the calcitonin gene-related peptide receptor, is being evaluated for migraine prevention.\nMethods: In this randomized, double-blind, placebo-controlled, phase 3 study, 577 adults with episodic migraine were randomized to placebo or 70 mg erenumab; 570 patients were included in efficacy analyses. Primary endpoint was change in monthly migraine days. Secondary endpoints were ≥50% reduction in monthly migraine days, change in acute migraine-specific medication treatment days, and ≥5-point reduction in Physical Impairment and Impact on Everyday Activities domain scores measured by the Migraine Physical Function Impact Diary. All endpoints assessed change from baseline at month 3.\nResults: Patients receiving erenumab experienced −2.9 days change in monthly migraine days, compared with −1.8 days for placebo, least-squares mean (95% CI) treatment difference of −1.0 (−1.6, −0.5) (p < 0.001). A ≥ 50% reduction in monthly migraine days was achieved by 39.7% (erenumab) and 29.5% (placebo) of patients (OR:1.59 (95% CI: 1.12, 2.27) (p = 0.010). Migraine-specific medication treatment days were reduced by −1.2 (erenumab) and −0.6 (placebo) days, a treatment difference of −0.6 (−1.0, −0.2) (p = 0.002). The ≥5-point reduction rates in Migraine Physical Function Impact Diary – Physical Impairment were 33.0% and 27.1% (OR:1.33 (0.92, 1.90) (p = 0.13) and in Migraine Physical Function Impact Diary – Everyday Activities were 40.4% and 35.8% (OR:1.22 (0.87, 1.71) (p = 0.26). Safety and adverse event profiles of erenumab were similar to placebo. Most frequent adverse events were upper respiratory tract infection, injection site pain, and nasopharyngitis.\nConclusions: As a preventive treatment of episodic migraine, erenumab at a dosage of 70 mg monthly significantly reduced migraine frequency and acute migraine-specific medication use. (Funded by Amgen).\nTrial registration: ClinicalTrials.gov, NCT02483585.",
+				"issue": "6",
+				"journalAbbreviation": "Cephalalgia",
+				"language": "en",
+				"libraryCatalog": "SAGE Journals",
+				"pages": "1026-1037",
+				"publicationTitle": "Cephalalgia",
+				"shortTitle": "ARISE",
+				"url": "https://doi.org/10.1177/0333102418759786",
+				"volume": "38",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [
+					{
+						"tag": "Erenumab"
+					},
+					{
+						"tag": "calcitonin gene-related peptide"
+					},
+					{
+						"tag": "efficacy"
+					},
+					{
+						"tag": "migraine"
+					},
+					{
+						"tag": "safety"
+					}
+				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
 	}
 ]
 /** END TEST CASES **/
