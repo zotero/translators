@@ -8,7 +8,7 @@
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 1,
-	"lastUpdated": "2026-12-07 19:53:35"
+	"lastUpdated": "2026-12-10 16:37:00"
 }
 
 /*
@@ -514,6 +514,62 @@ record.prototype.translate = function (item) {
 			pub: "SKIP", // publication place
 			trl: "translator"
 		};
+		// Common relator terms in $e (English and some other languages)
+		let RELATOR_TERMS = {
+			author: "author",
+			"joint author": "author",
+			yazar: "author",
+			auteur: "author",
+			autor: "author",
+			verfasser: "author",
+			editor: "editor",
+			ed: "editor",
+			eds: "editor",
+			"edited by": "editor",
+			compiler: "editor",
+			comp: "editor",
+			hrsg: "editor",
+			herausgeber: "editor",
+			"éditeur scientifique": "editor",
+			éd: "editor",
+			editör: "editor",
+			derleyen: "editor",
+			hazırlayan: "editor",
+			haz: "editor",
+			"a cura di": "editor",
+			curatore: "editor",
+			translator: "translator",
+			tr: "translator",
+			trans: "translator",
+			transl: "translator",
+			"translated by": "translator",
+			çeviren: "translator",
+			çev: "translator",
+			çevirmen: "translator",
+			tercüme: "translator",
+			mütercim: "translator",
+			traducteur: "translator",
+			traductrice: "translator",
+			traductor: "translator",
+			traductora: "translator",
+			trad: "translator",
+			übersetzer: "translator",
+			übers: "translator",
+			traduttore: "translator",
+			illustrator: "contributor",
+			ill: "contributor",
+			illus: "contributor"
+		};
+		let getRelatorTermType = function (term) {
+			let normalize = str => str.toLowerCase().replace(/^[\s.,;:()[\]]+|[\s.,;:()[\]]+$/g, '');
+			let lookup = str => (Object.prototype.hasOwnProperty.call(RELATOR_TERMS, str) ? RELATOR_TERMS[str] : null);
+			term = normalize(term);
+			if (lookup(term)) return lookup(term);
+			for (let part of term.split(/\s*[,;]\s*|\s+(?:and|ve|et|und)\s+/)) {
+				if (lookup(normalize(part))) return lookup(normalize(part));
+			}
+			return null;
+		};
 
 		let creatorFields = ["100", "110", "700", "710", "720"];// "111", "711" are meeting name
 		for (let tag of creatorFields) {
@@ -551,6 +607,9 @@ record.prototype.translate = function (item) {
 				}
 				if (authorField['4'] && RELATERM[authorField['4']]) {
 					creatorObject.creatorType = RELATERM[authorField['4']];
+				}
+				else if (authorField.e && getRelatorTermType(authorField.e)) {
+					creatorObject.creatorType = getRelatorTermType(authorField.e);
 				}
 				item.creators.push(creatorObject);
 			}
@@ -1096,6 +1155,48 @@ var testCases = [
 						"tag": "Some uniform title"
 					}
 				],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "import",
+		"input": "00486nam a2200157   4500001000600000008004100006020001800047041001300065100003200078245007500110260004100185300002100226700003100247700002200278700002800300\u001e12345\u001e150101s2015    tu            000 0 tur d\u001e  \u001fa9789750719387\u001e1 \u001fatur\u001fheng\u001e1 \u001faOrwell, George,\u001fd1903-1950.\u001e10\u001faBin dokuz yüz seksen dört /\u001fcGeorge Orwell ; çeviren Celâl Üster.\u001e  \u001faİstanbul :\u001fbCan Yayınları,\u001fc2015.\u001e  \u001fa352 s. ;\u001fc20 cm.\u001e1 \u001faÜster, Celâl,\u001feçeviren.\u001e1 \u001faSmith, Jane,\u001feed.\u001e1 \u001faDoe, John,\u001fetranslator.\u001e\u001d",
+		"items": [
+			{
+				"itemType": "book",
+				"title": "Bin dokuz yüz seksen dört",
+				"creators": [
+					{
+						"firstName": "George",
+						"lastName": "Orwell",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Celâl",
+						"lastName": "Üster",
+						"creatorType": "translator"
+					},
+					{
+						"firstName": "Jane",
+						"lastName": "Smith",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "John",
+						"lastName": "Doe",
+						"creatorType": "translator"
+					}
+				],
+				"date": "2015",
+				"ISBN": "9789750719387",
+				"language": "tur",
+				"numPages": "352",
+				"place": "İstanbul",
+				"publisher": "Can Yayınları",
+				"attachments": [],
+				"tags": [],
 				"notes": [],
 				"seeAlso": []
 			}
