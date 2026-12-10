@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-08 16:30:33"
+	"lastUpdated": "2026-12-10 17:54:43"
 }
 
 
@@ -435,13 +435,7 @@ function scrapeCase(doc, url) {
 	// ECLI from the metadata table, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
 	var ecliMatch = doc.body.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
 	if (ecliMatch) {
-		var ecli = ecliMatch[0].replace(/\s+/g, '');
-		if (!item.extra) {
-			item.extra = ecli;
-		}
-		else if (!item.extra.includes(ecli)) {
-			item.extra += '\n' + ecli;
-		}
+		item.extra += '\n' + ecliMatch[0].replace(/\s+/g, '');
 	}
 	
 	item.title = item.court + ", " + decisionDateStr + " - " + item.docketNumber;
@@ -488,7 +482,7 @@ function scrapeCase(doc, url) {
 		item.firstPage = beckRSsrc[3];
 	}
 	else if (beckRSline) {
-		// Fundstelle that we could not parse — keep it in the notes
+		// Fundstelle that we could not parse -- keep it in the notes
 		note = addNote(note, "<h3>Fundstelle</h3><p>" + ZU.trimInternal(beckRSline) + "</p>");
 	}
 
@@ -562,7 +556,7 @@ function scrape(doc, url) {
 		scrapeKommentar(doc, url);
 		return;
 	}
-	if (isStatute(doc)) {
+	if (!mappingClassNameToItemType[documentClassName] && isStatute(doc)) {
 		scrapeStatute(doc, url);
 		return;
 	}
@@ -797,7 +791,6 @@ function scrapeStatute(doc, url) {
 	}
 
 	if (nameOfAct) {
-		item.nameOfAct = nameOfAct;
 		item.title = nameOfAct;
 	}
 	if (shortTitle) {
@@ -1128,10 +1121,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DNOTZ-SONDERH-B-2012-S-88-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1161,10 +1154,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-BKR-B-2001-S-99-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1212,10 +1205,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-898-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1259,10 +1252,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-3329-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1301,10 +1294,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-GRUR-B-2014-S-431-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1338,10 +1331,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DSTR-B-2014-S-2261-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1374,10 +1367,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DNOTZ-SONDERH-B-2012-S-88-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1416,10 +1409,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-3329-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1450,10 +1443,10 @@ var testCases = [
 				"publicationTitle": "AfP",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1497,10 +1490,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-898-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1529,10 +1522,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-BECKRS-B-2012-N-09546",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1565,10 +1558,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-GRUR-B-2014-S-468-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1602,10 +1595,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-1991-S-1471-N-1",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1650,10 +1643,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-400-W-beckok-G-BGB-P-489",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1703,10 +1696,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-400-W-BECKOGK-G-BGB-P-442-Gl-A-III-2",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1752,10 +1745,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-400-W-DauLanKoBGB-G-BGB-P-489",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1791,10 +1784,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Bcid/Y-400-W-ScheAnwHdb-GL-sect19-II-2-a",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
@@ -1967,10 +1960,10 @@ var testCases = [
 				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fzeits%2Fnvwz%2F2023%2Fcont%2Fnvwz.2023.1634.1.htm&pos=4&hlwords=on",
 				"attachments": [
 					{
-						"title": "Snapshot"
+						"title": "HTML"
 					},
 					{
-						"title": "Fulltext PDF",
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
