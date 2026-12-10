@@ -3,13 +3,13 @@
 	"label": "Tumblr",
 	"creator": "febrezo",
 	"target": "^https?://[^/]+\\.tumblr\\.com/",
-	"minVersion": "3.0",
+	"minVersion": "5.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2021-06-01 23:04:10"
+	"lastUpdated": "2026-12-10 17:00:36"
 }
 
 /*
@@ -30,19 +30,25 @@
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+// www.tumblr.com/<blog>/<id> (current default) or <blog>.tumblr.com/post/<id> (themed blogs)
+function getPostInfo(url) {
+	let m = url.match(/^https?:\/\/www\.tumblr\.com\/(?:blog\/view\/)?([\w-]+)\/(\d+)/)
+		|| url.match(/^https?:\/\/([\w-]+)\.tumblr\.com\/post\/(\d+)/);
+	if (!m || m[1] == 'www') return null;
+	return { blogName: m[1], id: m[2] };
+}
 
 function detectWeb(doc, url) {
-	if (url.match(/^https?:\/\/www\./)) {
-		// only try to translate subdomain blogs
+	if (getPostInfo(url)) {
+		return 'blogPost';
+	}
+	if (/^https?:\/\/www\./.test(url)) {
 		return false;
 	}
-	if (url.includes('/post/')) {
-		return "blogPost";
-	}
 	if (url.includes('/search/') && getSearchResults(doc, true)) {
-		return "multiple";
+		return 'multiple';
 	}
-	return "webpage";
+	return 'webpage';
 }
 
 function getSearchResults(doc, checkOnly) {
@@ -50,7 +56,7 @@ function getSearchResults(doc, checkOnly) {
 	var found = false;
 	var rows = doc.querySelectorAll('#posts article');
 	for (let row of rows) {
-		let href = row.querySelector('a.post-notes').href;
+		let href = attr(row, 'a.post-notes', 'href');
 		let title = ZU.trimInternal(text(row, '.body-text p') || text(row, 'a.tag-link'));
 		if (!href || !title) continue;
 		if (checkOnly) return true;
@@ -60,60 +66,100 @@ function getSearchResults(doc, checkOnly) {
 	return found ? items : false;
 }
 
-function doWeb(doc, url) {
-	if (detectWeb(doc, url) == "multiple") {
-		Zotero.selectItems(getSearchResults(doc, false), function (items) {
-			if (items) ZU.processDocuments(Object.keys(items), scrape);
-		});
+async function doWeb(doc, url) {
+	if (detectWeb(doc, url) == 'multiple') {
+		let items = await Zotero.selectItems(getSearchResults(doc, false));
+		if (!items) return;
+		for (let url of Object.keys(items)) {
+			await scrape(null, url);
+		}
 	}
 	else {
-		scrape(doc, url);
+		await scrape(doc, url);
 	}
 }
 
-function scrape(doc, url) {
-	var resourceType = detectWeb(doc, url);
-	// Creating the item
-	var newItem = new Zotero.Item(resourceType);
+function findPostInState(doc, id) {
+	let json = doc && text(doc, 'script#___INITIAL_STATE___');
+	if (!json) return null;
+	let objects = JSON.parse(json).PeeprRoute?.initialTimeline?.objects || [];
+	return objects.find(o => o.objectType == 'post' && o.idString == id) || null;
+}
 
-	var urlParts = url.split('/');
-	
-	var tmpDate;
-	if (resourceType == "blogPost") {
-		newItem.blogTitle = ZU.xpathText(doc, "//meta[@property='og:site_name']/@content");
-		newItem.title = ZU.xpathText(doc, "//meta[@property='og:title']/@content");
-		tmpDate = ZU.xpathText(doc, '(//div[@class="date-note-wrapper"]/a)[1]');
-		if (!tmpDate) {
-			tmpDate = ZU.xpathText(doc, '//div[@class="date"]/text()');
+async function getPost(doc, { blogName, id }) {
+	// The www.tumblr.com permalink page embeds the post as JSON. The live page
+	// may be a themed blog or a stale SPA state, so load the permalink if needed.
+	let post = findPostInState(doc, id);
+	if (!post) {
+		let permalinkDoc = await requestDocument(`https://www.tumblr.com/${blogName}/${id}`);
+		post = findPostInState(permalinkDoc, id);
+	}
+	return post;
+}
+
+async function scrape(doc, url = doc.location.href) {
+	let info = getPostInfo(url);
+	if (!info) {
+		scrapeWebpage(doc, url);
+		return;
+	}
+	let post = await getPost(doc, info);
+	let item = new Zotero.Item('blogPost');
+	item.creators.push({ lastName: info.blogName, creatorType: 'author', fieldMode: 1 });
+	item.websiteType = 'Tumblr';
+	item.url = url.replace(/[?#].*/, '');
+	if (post) {
+		let content = post.content.length ? post.content : (post.trail[0]?.content || []);
+		let textBlocks = content.filter(block => block.type == 'text' && block.text);
+		let heading = textBlocks.find(block => /^heading/.test(block.subtype));
+		item.title = (heading || textBlocks[0])?.text || post.summary;
+		item.blogTitle = post.blog?.title || post.blogName;
+		item.date = ZU.strToISO(post.date);
+		for (let tag of post.tags || []) {
+			item.tags.push({ tag });
 		}
-		newItem.date = ZU.strToISO(tmpDate);
 	}
-	else {
-		newItem.title = ZU.xpathText(doc, "//title/text()");
-		newItem.websiteTitle = ZU.xpathText(doc, "//meta[@name='description']/@content");
+	else if (doc) {
+		item.title = attr(doc, 'meta[property="og:title"]', 'content') || doc.title;
+		item.blogTitle = attr(doc, 'meta[property="og:site_name"]', 'content');
 	}
-	var tmpAuthor = urlParts[2].split(".")[0];
-	if (tmpAuthor) {
-		newItem.creators.push({ lastName: tmpAuthor, creatorType: "author", fieldMode: 1 });
+	if (!item.title) {
+		item.title = `Post by ${info.blogName}`;
 	}
-	newItem.websiteType = "Tumblr";
-	newItem.url = url;
-	
-	// Adding the attachment
-	newItem.attachments.push({
-		title: "Tumblr Snapshot",
-		mimeType: "text/html",
-		url: url
+	item.title = ZU.trimInternal(item.title);
+	item.attachments.push({
+		title: 'Snapshot',
+		mimeType: 'text/html',
+		url: item.url
 	});
-	
-	newItem.complete();
+	item.complete();
+}
+
+function scrapeWebpage(doc, url) {
+	let item = new Zotero.Item('webpage');
+	item.title = text(doc, 'title');
+	item.websiteTitle = attr(doc, 'meta[name="description"]', 'content');
+	item.creators.push({ lastName: new URL(url).hostname.split('.')[0], creatorType: 'author', fieldMode: 1 });
+	item.websiteType = 'Tumblr';
+	item.url = url;
+	item.attachments.push({
+		title: 'Snapshot',
+		mimeType: 'text/html',
+		document: doc
+	});
+	item.complete();
 }
 
 /** BEGIN TEST CASES **/
 var testCases = [
 	{
 		"type": "web",
-		"url": "https://blogdeprogramacion.tumblr.com/post/167688373297/c%C3%B3mo-integrar-opencv-y-python-en-windows",
+		"url": "https://montereybayaquarium.tumblr.com/search/turtle",
+		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://www.tumblr.com/blogdeprogramacion/167688373297/c%C3%B3mo-integrar-opencv-y-python-en-windows",
 		"items": [
 			{
 				"itemType": "blogPost",
@@ -127,15 +173,31 @@ var testCases = [
 				],
 				"date": "2017-11-19",
 				"blogTitle": "Blog de Programacion y Tecnologia",
-				"url": "https://blogdeprogramacion.tumblr.com/post/167688373297/c%C3%B3mo-integrar-opencv-y-python-en-windows",
+				"url": "https://www.tumblr.com/blogdeprogramacion/167688373297/c%C3%B3mo-integrar-opencv-y-python-en-windows",
 				"websiteType": "Tumblr",
 				"attachments": [
 					{
-						"title": "Tumblr Snapshot",
+						"title": "Snapshot",
 						"mimeType": "text/html"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "instalar"
+					},
+					{
+						"tag": "integrar"
+					},
+					{
+						"tag": "opencv"
+					},
+					{
+						"tag": "python"
+					},
+					{
+						"tag": "windows"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
@@ -143,37 +205,49 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://blogdeprogramacion.tumblr.com/",
+		"url": "https://montereybayaquarium.tumblr.com/post/821688639483428864/moon-jellies-are-more-than-pretty-faceless",
 		"items": [
 			{
-				"itemType": "webpage",
-				"title": "Blog de Programacion y Tecnologia",
+				"itemType": "blogPost",
+				"title": "🪼🌙 Moon jellies are more than pretty faceless beauties—they play an irreplaceable role in the ocean food web. Healthy jelly populations sustain beloved endangered species like the Pacific leatherback sea turtle.",
 				"creators": [
 					{
-						"lastName": "blogdeprogramacion",
+						"lastName": "montereybayaquarium",
 						"creatorType": "author",
 						"fieldMode": 1
 					}
 				],
-				"url": "https://blogdeprogramacion.tumblr.com/",
-				"websiteTitle": "Blog de programacion, tecnologia, electronica, tutoriales, informatica y sistemas computacionales.",
+				"date": "2026-07-09",
+				"blogTitle": "Monterey Bay Aquarium",
+				"url": "https://montereybayaquarium.tumblr.com/post/821688639483428864/moon-jellies-are-more-than-pretty-faceless",
 				"websiteType": "Tumblr",
 				"attachments": [
 					{
-						"title": "Tumblr Snapshot",
+						"title": "Snapshot",
 						"mimeType": "text/html"
 					}
 				],
-				"tags": [],
+				"tags": [
+					{
+						"tag": "glow with the flow"
+					},
+					{
+						"tag": "its not a phase mom"
+					},
+					{
+						"tag": "monterey bay aquarium"
+					},
+					{
+						"tag": "no plastic summer"
+					},
+					{
+						"tag": "plastic free july"
+					}
+				],
 				"notes": [],
 				"seeAlso": []
 			}
 		]
-	},
-	{
-		"type": "web",
-		"url": "https://montereybayaquarium.tumblr.com/search/turtle",
-		"items": "multiple"
 	}
 ]
 /** END TEST CASES **/
