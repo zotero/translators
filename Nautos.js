@@ -2,14 +2,14 @@
 	"translatorID": "0e85821d-263a-49b2-be07-2bc75ab2c98b",
 	"label": "Nautos",
 	"creator": "Felix Jung",
-	"target": "^https?://[^/]+/[A-Z0-9]{3}/search/item-detail/",
+	"target": "^https?://(www\\.)?nautos\\.de/[^/]+/search/item-detail/",
 	"minVersion": "5.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-10 09:48:31"
+	"lastUpdated": "2026-12-10 14:57:22"
 }
 
 /*
@@ -37,9 +37,10 @@
 
 
 // Nautos is DIN Media's standards portal. Each institution has its own
-// tenant (e.g. /8C4/ for TU Darmstadt), often behind a library proxy, so the
-// target matches the path, not a host. The detail view is rendered by
+// tenant path (e.g. /8C4/ for TU Darmstadt). The detail view is rendered by
 // Angular: every field is a .details-row with a language-independent data-cy.
+// Full texts are delivered encrypted and decrypted in Nautos's own viewer, so
+// this translator saves metadata only.
 
 function detectWeb(doc, _url) {
 	let root = doc.querySelector('app-root') || doc.body;
@@ -144,7 +145,7 @@ function localized(doc, key, lang) {
 var testCases = [
 	{
 		"type": "web",
-		"url": "https://aproxy.ulb.tu-darmstadt.de:2053/8C4/search/item-detail/DE30056162",
+		"url": "https://www.nautos.de/8C4/search/item-detail/DE30056162",
 		"items": [
 			{
 				"itemType": "standard",
@@ -175,7 +176,7 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://aproxy.ulb.tu-darmstadt.de:2053/8C4/search/item-detail/DE30052432",
+		"url": "https://www.nautos.de/8C4/search/item-detail/DE30052432",
 		"items": [
 			{
 				"itemType": "standard",
