@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-11 14:46:21"
+	"lastUpdated": "2026-12-11 15:06:38"
 }
 
 /*
@@ -42,6 +42,9 @@ function detectWeb(doc, url) {
 			return "journalArticle";
 		}
 		Z.monitorDOMChanges(doc.querySelector('#page-container'));
+		if (url.includes('/citation-insights') && getSearchResults(doc, true)) {
+			return "multiple";
+		}
 		let type = text(doc, 'div[class*="article-type"]');
 		if (type) {
 			return getType(type);
@@ -77,6 +80,10 @@ function getSearchResults(doc, checkOnly) {
 	var rows = doc.querySelectorAll('h2.result-item-title > a');
 	if (!rows.length) {
 		rows = doc.querySelectorAll('div[class*="result-item-title"]>a');
+	}
+	if (!rows.length) {
+		// "Cited by" list on Citation Insights tab
+		rows = doc.querySelectorAll('h3[data-auto="nuc-item-title"] > a[href*="/details/"]');
 	}
 	for (let row of rows) {
 		let href = row.href;
