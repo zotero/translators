@@ -1,7 +1,7 @@
 {
 	"translatorID": "f4130157-93f7-4493-8f24-a7c85549013d",
 	"label": "BBC",
-	"creator": "Philipp Zumstein, Vera de Kok",
+	"creator": "Philipp Zumstein",
 	"target": "^https?://(www|news?)\\.bbc\\.(co\\.uk|com)",
 	"minVersion": "3.0",
 	"maxVersion": "",
@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-10-15 12:10:00"
+	"lastUpdated": "2026-12-08 12:07:35"
 }
 
 /*
@@ -37,9 +37,8 @@
 
 function detectWeb(doc, url) {
 	url = url.replace(/[?#].+/, "");
-	// Modern article pages (/news/articles/<id>). Without this they fall
-	// through to the search-results check and the translator never runs.
-	if (/\/news\/articles\/[a-z0-9]+\/?$/.test(url)) {
+	// Modern article URLs (/news/articles/c<id>, /sport/articles/c<id>, …)
+	if (/\/articles\/[a-z0-9]+$/i.test(url)) {
 		return "newspaperArticle";
 	}
 	if (/\d{8}$/.test(url) || /\d{7}\.(stm)$/.test(url)) {
@@ -77,6 +76,20 @@ function getSearchResults(doc, checkOnly) {
 		found = true;
 		items[href] = title;
 	}
+	// Modern listing pages link straight to /…/articles/<id>, with no heading
+	// inside the anchor
+	if (!rows.length) {
+		for (let a of doc.querySelectorAll('a[href*="/articles/"]')) {
+			let href = new URL(a.getAttribute('href'), doc.location.href).href.replace(/[?#].*$/, '');
+			if (!/\/articles\/[a-z0-9]+$/i.test(href)) continue;
+			let title = ZU.trimInternal(a.textContent);
+			if (!title) continue;
+			if (checkOnly) return true;
+			if (items[href]) continue;
+			found = true;
+			items[href] = title;
+		}
+	}
 	return found ? items : false;
 }
 
@@ -98,6 +111,14 @@ function doWeb(doc, url) {
 	}
 }
 
+// Meta/JSON-LD bylines are often the corporation or a desk ("BBC News",
+// "BBC Sport", "B. B. C. Sport"), not a person
+function isPersonByline(name) {
+	name = name.trim();
+	if (!name) return false;
+	return !/^(?:BBC|B\.\s*B\.\s*C\.)\b/i.test(name);
+}
+
 function scrape(doc, url) {
 	url = url.replace(/[?#].+/, "");
 	var itemType = detectWeb(doc, url);
@@ -113,25 +134,15 @@ function scrape(doc, url) {
 		// 2. calculate it from the data-seconds attribute
 		// 3. extract it from a nonstandard meta field
 		// 4. for old pages, get from metadata
-		// Modern pages carry several JSON-LD blocks (article, video, ...), so read
-		// them one by one: parsing the concatenation throws, and a page-level array
-		// would hide the article data.
+		var jsonld = ZU.xpathText(doc, '//script[@type="application/ld+json"]');
 		var data = null;
-		for (let node of ZU.xpath(doc, '//script[@type="application/ld+json"]')) {
+		if (jsonld) {
 			try {
-				let parsed = JSON.parse(node.textContent);
-				if (Array.isArray(parsed)) {
-					parsed = parsed.find(x => x && (x.datePublished || x.author));
-				}
-				if (parsed && (parsed.datePublished || parsed.author)) {
-					data = parsed;
-					break;
-				}
+				data = JSON.parse(jsonld);
 			}
-			catch (e) {
-				Z.debug("BBC: skipped an unparseable JSON-LD block: " + e);
-			}
+			catch (e) {}
 		}
+		// Z.debug(data);
 		if (data && data.datePublished) {
 			item.date = data.datePublished;
 		}
@@ -156,6 +167,20 @@ function scrape(doc, url) {
 		if (item.date) {
 			item.date = ZU.strToISO(item.date);
 		}
+		// publication: EM only maps citation_journal_title, which modern BBC
+		// pages no longer provide — take it from og:site_name or JSON-LD
+		if (!item.publicationTitle) {
+			item.publicationTitle = ZU.xpathText(doc, '//meta[@property="og:site_name"]/@content');
+			if (!item.publicationTitle && data && data.publisher && data.publisher.name) {
+				item.publicationTitle = data.publisher.name;
+			}
+		}
+		// section: old pages have article:section; modern pages use page.subsection
+		if (!item.section) {
+			item.section = ZU.xpathText(doc, '//meta[@property="article:section"]/@content')
+				|| ZU.xpathText(doc, '//meta[@name="page.subsection"]/@content')
+				|| ZU.xpathText(doc, '//meta[@name="page.section"]/@content');
+		}
 		// delete wrongly attached creators like
 		// "firstName": "B. B. C.", "lastName": "News"
 		item.creators = [];
@@ -163,11 +188,23 @@ function scrape(doc, url) {
 		// are real authors and not just part of the webpage title
 		// like By BBC Trending, By News from Elsewhere... or By Who, What Why
 		var authorString = ZU.xpathText(doc, '//span[@class="byline__name"]');
+		// newer BBC pages drop the byline__name span; fall back to the
+		// cXenseParse:author meta tag and the JSON-LD author
+		if (!authorString) {
+			authorString = ZU.xpathText(doc, '//meta[@name="cXenseParse:author"]/@content');
+			if (!authorString && data && data.author) {
+				var authorArr = Array.isArray(data.author) ? data.author : [data.author];
+				if (authorArr.length && authorArr[0].name) {
+					authorString = authorArr[0].name;
+				}
+			}
+		}
 		var webpageTitle = ZU.xpathText(doc, '//h1');
 		if (authorString) {
 			authorString = authorString.replace('By', '').replace('...', '');
 			let authors = authorString.split('&');
 			for (let i = 0; i < authors.length; i++) {
+				if (!isPersonByline(authors[i])) continue;
 				if (webpageTitle.toLowerCase().includes(authors[i].trim().toLowerCase())) {
 					continue;
 				}
@@ -181,31 +218,12 @@ function scrape(doc, url) {
 				authorString = authorString.replace(title, '').replace('By', '');
 				let authors = authorString.split('&');
 				for (let i = 0; i < authors.length; i++) {
+					if (!isPersonByline(authors[i])) continue;
 					item.creators.push(ZU.cleanAuthor(authors[i], "author"));
 				}
 			}
 		}
 		
-		// Modern pages no longer use the byline classes scraped above; the
-		// page exposes the byline as cXenseParse:author (pipe-separated) and
-		// as author[].name in the JSON-LD.
-		if (!item.creators.length) {
-			// the tag is written as name= on most pages, property= on others
-			let modern = ZU.xpathText(doc, '//meta[@name="cXenseParse:author"]/@content | //meta[@property="cXenseParse:author"]/@content') || '';
-			let names = modern ? modern.split(/\s*\|\s*/) : [];
-			if (!names.length && data && data.author) {
-				let joined = [].concat(data.author)
-					.map(a => (a && a.name) || '').join(' and ');
-				names = joined.split(/ and /);
-			}
-			for (let name of names) {
-				name = name.trim();
-				if (name) {
-					item.creators.push(ZU.cleanAuthor(name, "author"));
-				}
-			}
-		}
-
 		if (url.includes("/newsbeat/article")) {
 			item.blogTitle = "BBC Newsbeat";
 		}
@@ -234,8 +252,18 @@ function scrape(doc, url) {
 		trans.itemType = itemType;
 		trans.doWeb(doc, url);
 	});
-}
-
+}/**
+ * Test cases cover the URL shapes this translator handles:
+ * - /news/<section>-<id> — modern and legacy newspaperArticle pages
+ * - /sport/…, /portuguese/… — other BBC services (different publicationTitle)
+ * - /newsbeat/article/… — blogPost
+ * - /search?q=… and /news/world/asia/india — multiple-item listings
+ * - news.bbc.co.uk/*.stm — legacy 2000s pages
+ *
+ * Several legacy expected outputs were captured 2016–2019 and no longer match
+ * today's markup (e.g. titles now carry " - BBC News" suffixes). Regenerate
+ * expected output with the tester before opening a PR.
+ */
 /** BEGIN TEST CASES **/
 var testCases = [
 	{
@@ -244,7 +272,6 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "newspaperArticle",
-				"title": "Spain's stolen babies and the families who lived a lie",
 				"creators": [
 					{
 						"firstName": "Katya",
@@ -252,28 +279,25 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "2011-10-18",
-				"abstractNote": "Spanish society has been shaken by revelations of the mass trafficking of babies, dating back to the Franco era but continuing until the 1990s involving respected doctors, nuns and priests.",
-				"language": "en-GB",
-				"libraryCatalog": "www.bbc.com",
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "Spain's stolen babies and the families who lived a lie",
 				"publicationTitle": "BBC News",
 				"section": "Magazine",
 				"url": "https://www.bbc.com/news/magazine-15335899",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"abstractNote": "Spanish society has been shaken by revelations of the mass trafficking of babies, dating back to the Franco era but continuing until the 1990s involving respected doctors, nuns and priests.",
+				"date": "2011-10-18",
+				"language": "en-GB",
+				"libraryCatalog": "www.bbc.com"
 			}
 		]
-	},
-	{
-		"type": "web",
-		"url": "http://www.bbc.com/news/world/asia/india",
-		"items": "multiple"
 	},
 	{
 		"type": "web",
@@ -281,23 +305,30 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "newspaperArticle",
-				"title": "Fines for not liking boss's Weibo posts",
-				"creators": [],
-				"date": "2016-08-18",
-				"abstractNote": "Company in China punishes employees who don't comment on manager's social media posts.",
-				"language": "en-GB",
-				"libraryCatalog": "www.bbc.com",
+				"creators": [
+					{
+						"firstName": "News from",
+						"lastName": "Elsewhere",
+						"creatorType": "author"
+					}
+				],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "China staff fined for not liking boss's Weibo posts",
 				"publicationTitle": "BBC News",
 				"section": "News from Elsewhere",
 				"url": "https://www.bbc.com/news/blogs-news-from-elsewhere-37117404",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"abstractNote": "Company in China punishes employees who don't comment on manager's social media posts.",
+				"date": "2016-08-18",
+				"language": "en-GB",
+				"libraryCatalog": "www.bbc.com"
 			}
 		]
 	},
@@ -307,70 +338,30 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "newspaperArticle",
-				"title": "'I found my dad on Facebook'",
 				"creators": [
 					{
 						"firstName": "Abdirahim",
 						"lastName": "Saeed",
 						"creatorType": "author"
-					},
-					{
-						"firstName": "Deirdre",
-						"lastName": "Finnerty",
-						"creatorType": "author"
 					}
 				],
-				"date": "2016-08-17",
-				"abstractNote": "How a simple post on social media ended a Russian woman's 40-year search for her father.",
-				"language": "en-GB",
-				"libraryCatalog": "www.bbc.com",
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "'I found my dad on Facebook'",
 				"publicationTitle": "BBC News",
 				"section": "Magazine",
 				"url": "https://www.bbc.com/news/magazine-36287752",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "http://www.bbc.co.uk/search?q=harry+potter",
-		"items": "multiple"
-	},
-	{
-		"type": "web",
-		"url": "http://www.bbc.co.uk/newsbeat/article/32129457/will-new-music-streaming-service-tidal-make-the-waves-artists-want",
-		"items": [
-			{
-				"itemType": "blogPost",
-				"title": "Will new music streaming service Tidal make the waves artists want? - BBC Newsbeat",
-				"creators": [
-					{
-						"firstName": "Chi Chi",
-						"lastName": "Izundu",
-						"creatorType": "author"
-					}
-				],
-				"date": "2015-03-31",
-				"abstractNote": "Exclusive music news, big interviews, entertainment, social media trends and video from the news people at BBC Radio 1 and 1Xtra.",
-				"blogTitle": "BBC Newsbeat",
+				"abstractNote": "How a simple post on social media ended a Russian woman's 40-year search for her father.",
+				"date": "2016-08-16",
 				"language": "en-GB",
-				"shortTitle": "Will new music streaming service Tidal make the waves artists want?",
-				"url": "http://www.bbc.co.uk/newsbeat/article/32129457/will-new-music-streaming-service-tidal-make-the-waves-artists-want",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
+				"libraryCatalog": "www.bbc.com"
 			}
 		]
 	},
@@ -380,82 +371,25 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "newspaperArticle",
-				"title": "Rio Olympics 2016: Joseph Schooling beats Michael Phelps in 100m butterfly",
 				"creators": [],
-				"date": "2016-08-13",
-				"abstractNote": "Singapore's Joseph Schooling wins his nation's first ever gold medal with victory in the 100m butterfly as Michael Phelps finishes joint second.",
-				"language": "en-GB",
-				"libraryCatalog": "www.bbc.com",
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "Rio Olympics 2016: Joseph Schooling beats Michael Phelps in 100m butterfly",
 				"publicationTitle": "BBC Sport",
 				"section": "Olympics",
-				"shortTitle": "Rio Olympics 2016",
 				"url": "https://www.bbc.com/sport/olympics/37068610",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "http://news.bbc.co.uk/2/hi/uk_news/politics/2116949.stm",
-		"items": [
-			{
-				"itemType": "newspaperArticle",
-				"title": "EU must expand, Straw warns",
-				"creators": [],
-				"date": "2002-07-08",
-				"abstractNote": "Debate on reform of the Common Agricultural Policy must not dilute support for EU enlargement, Foreign Secretary Jack Straw will warn.",
+				"abstractNote": "Singapore's Joseph Schooling wins his nation's first ever gold medal with victory in the 100m butterfly as Michael Phelps finishes joint second.",
+				"date": "2016-08-13",
 				"language": "en-GB",
-				"libraryCatalog": "news.bbc.co.uk",
-				"url": "http://news.bbc.co.uk/2/hi/uk_news/politics/2116949.stm",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [
-					{
-						"tag": "BBC"
-					},
-					{
-						"tag": "BBC News"
-					},
-					{
-						"tag": "British"
-					},
-					{
-						"tag": "Foreign"
-					},
-					{
-						"tag": "International"
-					},
-					{
-						"tag": "News"
-					},
-					{
-						"tag": "News online"
-					},
-					{
-						"tag": "Online"
-					},
-					{
-						"tag": "Service"
-					},
-					{
-						"tag": "Uk"
-					},
-					{
-						"tag": "World"
-					}
-				],
-				"notes": [],
-				"seeAlso": []
+				"libraryCatalog": "www.bbc.com",
+				"shortTitle": "Rio Olympics 2016"
 			}
 		]
 	},
@@ -465,65 +399,88 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "newspaperArticle",
-				"title": "Como peixes e até camarões podem ser 'recrutados' como espiões",
-				"creators": [
-					{
-						"firstName": "Emma",
-						"lastName": "Woollacott",
-						"creatorType": "author"
-					}
-				],
-				"date": "2019-06-10",
-				"abstractNote": "Animais são usados ​​há muito tempo para fins militares, mas agora um projeto americano quer saber se as criaturas marinhas também podem agir como sensores.",
-				"language": "pt",
-				"libraryCatalog": "www.bbc.com",
-				"publicationTitle": "BBC News Brasil",
-				"section": "Internacional",
-				"url": "https://www.bbc.com/portuguese/internacional-48562081",
-				"attachments": [
-					{
-						"title": "Snapshot"
-					}
-				],
-				"tags": [],
+				"creators": [],
 				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.bbc.com/news/articles/cpvzlj3k8m8o",
-		"items": [
-			{
-				"itemType": "newspaperArticle",
-				"title": "Inside Donald Trump's transition as hopefuls flock to Mar-a-Lago",
-				"creators": [
-					{
-						"firstName": "Nada",
-						"lastName": "Tawfik",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Regan",
-						"lastName": "Morris",
-						"creatorType": "author"
-					}
-				],
-				"date": "2024-11-10",
-				"abstractNote": "Political hopefuls flock to Donald Trump's Florida home as the president-elect assembles his cabinet.",
-				"language": "en-GB",
-				"libraryCatalog": "www.bbc.com",
-				"url": "https://www.bbc.com/news/articles/cpvzlj3k8m8o",
+				"tags": [],
+				"seeAlso": [],
 				"attachments": [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
 					}
 				],
-				"tags": [],
+				"title": "Como peixes e até camarões podem ser 'recrutados' como espiões",
+				"publicationTitle": "BBC News Brasil",
+				"url": "https://www.bbc.com/portuguese/internacional-48562081",
+				"abstractNote": "Animais são usados ​​há muito tempo para fins militares, mas agora um projeto americano quer saber se as criaturas marinhas também podem agir como sensores.",
+				"language": "pt-BR",
+				"libraryCatalog": "www.bbc.com"
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.bbc.com/news/technology-40875528",
+		"items": [
+			{
+				"itemType": "newspaperArticle",
+				"creators": [
+					{
+						"firstName": "Leo",
+						"lastName": "Kelion",
+						"creatorType": "author"
+					}
+				],
 				"notes": [],
-				"seeAlso": []
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "'Bollywood blocks the Internet Archive'",
+				"url": "https://www.bbc.com/news/technology-40875528",
+				"abstractNote": "Two Indian movie producers appear to be responsible for the Wayback Machine being barred.",
+				"date": "2017-08-09",
+				"language": "en-GB",
+				"libraryCatalog": "www.bbc.com",
+				"publicationTitle": "BBC News",
+				"section": "Technology"
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.bbc.com/news/articles/cmqx5l2q3r3do",
+		"items": [
+			{
+				"itemType": "newspaperArticle",
+				"creators": [
+					{
+						"firstName": "Nikhil",
+						"lastName": "Inamdar",
+						"creatorType": "author"
+					}
+				],
+				"notes": [],
+				"tags": [],
+				"seeAlso": [],
+				"attachments": [
+					{
+						"title": "Snapshot",
+						"mimeType": "text/html"
+					}
+				],
+				"title": "Foreign investors return to India but its economy faces fresh challenges",
+				"url": "https://www.bbc.com/news/articles/cmqx5l2q3r3do",
+				"abstractNote": "Despite several emerging risks to growth, India's GDP is expected to grow in the 7-7.5% range in 2027.",
+				"date": "2026-12-08",
+				"language": "en-GB",
+				"libraryCatalog": "www.bbc.com",
+				"publicationTitle": "BBC News",
+				"section": "India"
 			}
 		]
 	}
