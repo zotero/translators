@@ -9,6 +9,11 @@ const chromeExtensionDir = path.join(import.meta.dirname, 'connectors', 'build',
 const KEEP_BROWSER_OPEN = 'KEEP_BROWSER_OPEN' in process.env;
 const CI = 'CI' in process.env;
 
+// Translators without tests (including all export translators) report no results
+function hasTests(translator) {
+	return /var testCases = \[\s*\{/.test(translator.content);
+}
+
 async function getTranslatorsToTest() {
 	const translatorFilenames = process.argv[2].split('\n').filter(filename => filename.trim().length > 0);
 	let changedTranslatorIDs = [];
@@ -37,6 +42,10 @@ UUID).
 		}
 		let metadata = translator.metadata;
 		changedTranslatorIDs.push(metadata.translatorID);
+		if (!hasTests(translator)) {
+			console.log(`Translator '${translatorFilename}' has no tests`);
+			continue;
+		}
 		toTestTranslatorIDs.add(metadata.translatorID);
 		toTestTranslatorNames.add(metadata.label);
 	}
@@ -45,7 +54,7 @@ UUID).
 	let changedTranslatorIDRe = new RegExp(changedTranslatorIDs.join('|'));
 	let tooManyTranslators = false;
 	for (let translator of translatorServer.translators) {
-		if (!changedTranslatorIDRe.test(translator.content)) continue;
+		if (!changedTranslatorIDRe.test(translator.content) || !hasTests(translator)) continue;
 		toTestTranslatorIDs.add(translator.metadata.translatorID);
 		toTestTranslatorNames.add(translator.metadata.label);
 		if (toTestTranslatorIDs.size >= 10) {
