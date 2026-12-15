@@ -39,60 +39,60 @@
 // If Refkeeper's default HTTP port changes, update the port in target above.
 
 function detectSearch(item) {
-  return !!(item.DOI || item.ISBN);
+	return !!(item.DOI || item.ISBN);
 }
 
 async function doSearch(item) {
-  var parameter = item.DOI ? 'doi' : 'isbn';
-  var identifier = item.DOI || item.ISBN;
-  var url = 'http://127.0.0.1:3001/zotero/search?' + parameter + '=' + encodeURIComponent(identifier);
-  var response = await Zotero.HTTP.request('GET', url);
-  var result = JSON.parse(response.responseText);
+	var parameter = item.DOI ? 'doi' : 'isbn';
+	var identifier = item.DOI || item.ISBN;
+	var url = 'http://127.0.0.1:3001/zotero/search?' + parameter + '=' + encodeURIComponent(identifier);
+	var response = await Zotero.HTTP.request('GET', url);
+	var result = JSON.parse(response.responseText);
 
-  for (var entry of result.items || []) {
-    var z = new Zotero.Item(entry.itemType);
-    var fields = ['title', 'date', 'volume', 'issue', 'pages', 'publisher', 'DOI', 'url', 'publicationTitle'];
+	for (var entry of result.items || []) {
+		var z = new Zotero.Item(entry.itemType);
+		var fields = ['title', 'date', 'volume', 'issue', 'pages', 'publisher', 'DOI', 'url', 'publicationTitle'];
 
-    for (var field of fields) {
-      if (Object.prototype.hasOwnProperty.call(entry, field) && entry[field] != null) {
-        z[field] = entry[field];
-      }
-    }
+		for (var field of fields) {
+			if (Object.prototype.hasOwnProperty.call(entry, field) && entry[field] !== null && entry[field] !== undefined) {
+				z[field] = entry[field];
+			}
+		}
 
-    if (Object.prototype.hasOwnProperty.call(entry, 'creators') && entry.creators != null) {
-      z.creators = entry.creators.map(function (creator) {
-        return ZU.cleanAuthor(creator.name, 'author', true);
-      });
-    }
+		if (Object.prototype.hasOwnProperty.call(entry, 'creators') && entry.creators !== null && entry.creators !== undefined) {
+			z.creators = entry.creators.map(function (creator) {
+				return ZU.cleanAuthor(creator.name, 'author', true);
+			});
+		}
 
-    await z.complete();
-  }
+		await z.complete();
+	}
 }
 
-/* BEGIN TEST CASES */
-[
-  {
-    "type": "search",
-    "url": "http://127.0.0.1:3001/zotero/search?doi=10.1126%2Fscience.1259855",
-    "items": [
-      {
-        "itemType": "journalArticle",
-        "title": "Trajectories of the Earth System in the Anthropocene",
-        "creators": [
-          {
-            "creatorType": "author",
-            "name": "Steffen, Will"
-          }
-        ],
-        "date": "2015",
-        "volume": "347",
-        "issue": "6223",
-        "pages": "1259855",
-        "publisher": "American Association for the Advancement of Science",
-        "DOI": "10.1126/science.1259855",
-        "url": "https://doi.org/10.1126/science.1259855",
-        "publicationTitle": "Science"
-      }
-    ]
-  }
-]
+/** BEGIN TEST CASES **/
+var testCases = [
+	{
+		type: "search",
+		url: "http://127.0.0.1:3001/zotero/search?doi=10.1126%2Fscience.1259855",
+		items: [
+			{
+				itemType: "journalArticle",
+				title: "Trajectories of the Earth System in the Anthropocene",
+				creators: [
+					{
+						creatorType: "author",
+						name: "Steffen, Will"
+					}
+				],
+				date: "2015",
+				volume: "347",
+				issue: "6223",
+				pages: "1259855",
+				publisher: "American Association for the Advancement of Science",
+				DOI: "10.1126/science.1259855",
+				url: "https://doi.org/10.1126/science.1259855",
+				publicationTitle: "Science"
+			}
+		]
+	}
+];
