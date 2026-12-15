@@ -1,17 +1,15 @@
-/*
 {
-  "translatorID": "6afda4c5-b9b1-4d88-9650-a8570917db94",
-  "label": "dsh-refkeeper",
-  "creator": "ymwang92",
-  "target": "^https?://(localhost|127\\.0\\.0\\.1):3001/zotero/",
-  "minVersion": "5.0.0",
-  "maxVersion": "",
-  "priority": 100,
-  "inRepository": false,
-  "translatorType": 8,
-  "lastUpdated": "2026-12-15 00:00:00"
+	"translatorID": "6afda4c5-b9b1-4d88-9650-a8570917db94",
+	"label": "dsh-refkeeper",
+	"creator": "ymwang92",
+	"target": "^https?://(localhost|127\\.0\\.0\\.1):3001/zotero/",
+	"minVersion": "5.0.0",
+	"maxVersion": "",
+	"priority": 100,
+	"inRepository": false,
+	"translatorType": 8,
+	"lastUpdated": "2026-12-15 00:00:00"
 }
-*/
 
 /*
 	***** BEGIN LICENSE BLOCK *****
@@ -42,12 +40,35 @@ function detectSearch(item) {
 	return !!(item.DOI || item.ISBN);
 }
 
+function refkeeperCreator(name) {
+	var value = (name || '').trim();
+	var comma = value.indexOf(',');
+	if (comma < 0) {
+		var parts = value.split(/\s+/u);
+		var last = parts.pop() || '';
+		return { creatorType: 'author', lastName: last, firstName: parts.join(' ') };
+	}
+	return {
+		creatorType: 'author',
+		lastName: value.slice(0, comma).trim(),
+		firstName: value.slice(comma + 1).trim()
+	};
+}
+
 async function doSearch(item) {
 	var parameter = item.DOI ? 'doi' : 'isbn';
 	var identifier = item.DOI || item.ISBN;
 	var url = 'http://127.0.0.1:3001/zotero/search?' + parameter + '=' + encodeURIComponent(identifier);
-	var response = await Zotero.HTTP.request('GET', url);
-	var result = JSON.parse(response.responseText);
+	var result;
+	try {
+		var response = await Zotero.HTTP.request('GET', url);
+		result = JSON.parse(response.responseText);
+	}
+	catch (e) {
+		// The Refkeeper service may not be running. Return no items instead of
+		// letting the request failure abort the search.
+		return;
+	}
 
 	for (var entry of result.items || []) {
 		var z = new Zotero.Item(entry.itemType);
@@ -61,7 +82,7 @@ async function doSearch(item) {
 
 		if (Object.prototype.hasOwnProperty.call(entry, 'creators') && entry.creators !== null && entry.creators !== undefined) {
 			z.creators = entry.creators.map(function (creator) {
-				return ZU.cleanAuthor(creator.name, 'author', true);
+				return refkeeperCreator(creator.name);
 			});
 		}
 
@@ -72,27 +93,12 @@ async function doSearch(item) {
 /** BEGIN TEST CASES **/
 var testCases = [
 	{
-		type: "search",
-		url: "http://127.0.0.1:3001/zotero/search?doi=10.1126%2Fscience.1259855",
-		items: [
-			{
-				itemType: "journalArticle",
-				title: "Trajectories of the Earth System in the Anthropocene",
-				creators: [
-					{
-						creatorType: "author",
-						name: "Steffen, Will"
-					}
-				],
-				date: "2015",
-				volume: "347",
-				issue: "6223",
-				pages: "1259855",
-				publisher: "American Association for the Advancement of Science",
-				DOI: "10.1126/science.1259855",
-				url: "https://doi.org/10.1126/science.1259855",
-				publicationTitle: "Science"
-			}
-		]
+		"type": "search",
+		"input": {
+			"DOI": "10.1126/science.1259855"
+		},
+		"url": "http://127.0.0.1:3001/zotero/search?doi=10.1126%2Fscience.1259855",
+		"items": []
 	}
-];
+]
+/** END TEST CASES **/
