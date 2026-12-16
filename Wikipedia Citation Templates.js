@@ -11,7 +11,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2023-11-05 21:29:00"
+	"lastUpdated": "2026-12-16 15:30:07"
 }
 
 /*
@@ -68,7 +68,7 @@ var typeMap = {
 	hearing: "Cite",
 	patent: "Cite",
 	statute: "Cite",
-	email: "Cite email",
+	email: "Cite mailing list",
 	map: "Cite",
 	blogPost: "Cite web",
 	instantMessage: "Cite",
@@ -127,6 +127,7 @@ function doExport() {
 		// determine type
 		var type = typeMap[item.itemType];
 		if (!type) type = "Cite";
+		if (item.itemType == "email" && !item.url) type = "Citation";
 		
 		var properties = {};
 		var editors = [];
@@ -155,20 +156,16 @@ function doExport() {
 					properties.medium = item.type;
 				}
 			}
-			else if (type == "Cite email") {
-				// get rid of non-authors
-				for (var i = 0; i < item.creators.length; i++) {
-					if (item.creators[i].creatorType != "author") {
-						// drop contributors
-						item.creators.splice(i--, 1);
-					}
-				}
-				
-				// make first authors first, last
-				properties.author = formatFirstAuthor(item.creators);
-				// add supplemental authors
+			else if (item.itemType == "email") {
+				// keep only authors (drop recipients and contributors)
+				item.creators = item.creators.filter(c => c.creatorType == "author");
 				if (item.creators.length) {
-					properties.author += ", " + formatAuthors(item.creators);
+					properties.authors = item.creators.map(function (c) {
+						return {
+							last: c.lastName,
+							first: c.firstName
+						};
+					});
 				}
 			}
 			else if (type == "Cite interview") {
@@ -317,39 +314,27 @@ function doExport() {
 			properties.series = item.seriesText;
 		}
 		
-		// Don't include access date for journals with no URL
-		if (item.accessDate && !(item.itemType == 'journalArticle' && !item.url)) {
+		// Don't include access date for journals or emails with no URL
+		if (item.accessDate && !((item.itemType == 'journalArticle' || item.itemType == 'email') && !item.url)) {
 			properties["access-date"] = formatDate(item.accessDate);
 		}
 		
 		if (item.date) {
-			if (type == "Cite email") {
-				properties.senddate = formatDate(item.date);
-			}
-			else {
-				var date = Zotero.Utilities.strToDate(item.date);
-				if (date.year != undefined) {
-					var mm = "00";
-					if (date.month !== undefined) {
-						mm = date.month;
-						mm = ZU.lpad(mm + 1, '0', 2);
-					}
-					
-					var dd = "00";
-					if (date.day !== undefined) {
-						dd = ZU.lpad(date.day, '0', 2);
-					}
-					
-					var yyyy = ZU.lpad(date.year.toString(), '0', 4);
-					date = formatDate(yyyy + '-' + mm + '-' + dd + ' ');
-					
-					if (type == "Cite email") {
-						properties.senddate = date;
-					}
-					else {
-						properties.date = date;
-					}
+			var date = Zotero.Utilities.strToDate(item.date);
+			if (date.year != undefined) {
+				var mm = "00";
+				if (date.month !== undefined) {
+					mm = date.month;
+					mm = ZU.lpad(mm + 1, '0', 2);
 				}
+				
+				var dd = "00";
+				if (date.day !== undefined) {
+					dd = ZU.lpad(date.day, '0', 2);
+				}
+				
+				var yyyy = ZU.lpad(date.year.toString(), '0', 4);
+				properties.date = formatDate(yyyy + '-' + mm + '-' + dd + ' ');
 			}
 		}
 		
@@ -362,7 +347,7 @@ function doExport() {
 			}
 		}
 		
-		if (item.url && item.accessDate) {
+		if (item.url && (item.accessDate || item.itemType == "email")) {
 			if (item.itemType == "bookSection") {
 				properties.chapterurl = item.url;
 			}
