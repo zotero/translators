@@ -361,7 +361,7 @@ function scrapeLSK(doc, url) {
 }
 
 
-function scrapeBook(doc, _url) {
+function scrapeBook(doc, url) {
 	var item = new Zotero.Item("book");
 	item.title = text(doc, '#titelseitetext .tptitle');
 	item.shortTitle = attr(doc, '.bf_selected span[title]', 'title');
@@ -370,17 +370,21 @@ function scrapeBook(doc, _url) {
 	var contributors;
 	var spaces = doc.querySelectorAll('#titelseitetext .tpspace');
 	for (let space of spaces) {
-		if (space.textContent.includes("Kommentar")) {
+		// older title pages have no .tptitle; keep the title empty so that
+		// scrapeOldTitlePage() runs below
+		if (item.title && space.textContent.includes("Kommentar")) {
 			item.title += ": Kommentar";
 		}
 		if (space.textContent.includes("Herausgegeben")) {
 			creatorType = "editor";
 		}
-		// e.g. "2. Auflage 2018"
+		// e.g. "4. Auflage 2024"
 		if (space.textContent.includes("Auflage")) {
 			let parts = space.textContent.split("Auflage");
-			item.edition = parts[0].replace('.', '');
-			item.date = parts[1];
+			// e.g. "2. erweiterte und aktualisierte Auflage 2013"
+			let editionNumber = parts[0].match(/\d+/);
+			item.edition = editionNumber ? editionNumber[0] : parts[0].trim();
+			item.date = ZU.trimInternal(parts[1]);
 		}
 		
 		if (contributorsAreNext) {
@@ -393,22 +397,108 @@ function scrapeBook(doc, _url) {
 	}
 	var creators = doc.querySelectorAll('#titelseitetext .tpauthor');
 	for (let creator of creators) {
-		creator = authorRemoveTitlesEtc(creator.textContent);
-		item.creators.push(ZU.cleanAuthor(creator, creatorType));
+		var creatorName = cleanBookName(creator.textContent);
+		if (creatorName) {
+			item.creators.push(ZU.cleanAuthor(creatorName, creatorType));
+		}
 	}
 	if (contributors) {
 		for (let contributor of contributors) {
-			contributor = authorRemoveTitlesEtc(contributor);
-			item.creators.push(ZU.cleanAuthor(contributor, "contributor"));
+			var contributorName = cleanBookName(contributor);
+			// The editors are listed again as contributors; the list is only
+			// needed to complete names that appear as surname only, so drop
+			// the duplicate
+			if (!contributorName || hasCreator(item, contributorName)) {
+				continue;
+			}
+			item.creators.push(ZU.cleanAuthor(contributorName, "contributor"));
 		}
 	}
-	item.ISBN = text(doc, '#titelseitetext .__beck_titelei_impressum_isbn');
-	item.rights = text(doc, '#titelseitetext .__beck_titelei_impressum_p');
+	
+	// the imprint holds "ISBN 978 3 406 80263 8"
+	var isbn = text(doc, '#titelseitetext .__beck_titelei_impressum_isbn');
+	item.ISBN = (isbn || '').replace(/^ISBN\s*/i, '').replace(/[\s-]/g, '') || null;
+	
+	// the copyright line is one of several imprint paragraphs
+	var rights = null;
+	var imprint = doc.querySelectorAll('#titelseitetext .__beck_titelei_impressum_p');
+	for (let node of imprint) {
+		var imprintLine = ZU.trimInternal(node.textContent);
+		if (imprintLine.startsWith('©')) {
+			rights = imprintLine;
+			break;
+		}
+	}
+	item.rights = rights;
 	if (item.rights && item.rights.includes("Beck")) {
 		item.publisher = "Verlag C. H. Beck";
 		item.place = "München";
 	}
-	item.complete();
+	
+	// older books still print the title page as plain paragraphs
+	if (!item.title) {
+		scrapeOldTitlePage(doc, item);
+	}
+	
+	finalize(doc, url, item);
+}
+
+// Title pages of older books have neither .tptitle nor .tpspace, only a run of
+// paragraphs, e.g. "Werner Bachmeier | Autokauf | Rechtshandbuch Autokauf |
+// Neu- und Gebrauchtwagen ... | von | Werner Bachmeier | ... 2. erweiterte und
+// aktualisierte Auflage | Verlag C.H.Beck München 2013 | ISBN 978 3 406 64803 8"
+function scrapeOldTitlePage(doc, item) {
+	var titelei = doc.getElementById('titelseitetext');
+	if (!titelei) return;
+	
+	var paragraphs = [];
+	var nodes = titelei.querySelectorAll('p');
+	for (let node of nodes) {
+		var value = ZU.trimInternal(node.textContent);
+		if (value) {
+			paragraphs.push({ text: value, bold: !!node.querySelector('em.bold_on') });
+		}
+	}
+	
+	// the bold lines hold the title, the subtitle, the author and the imprint
+	var bold = [];
+	for (let paragraph of paragraphs) {
+		if (paragraph.bold) bold.push(paragraph.text);
+	}
+	item.title = bold[0] || (paragraphs[0] && paragraphs[0].text);
+	
+	for (let paragraph of paragraphs) {
+		var match;
+		if (!item.edition && (match = paragraph.text.match(/(\d+)\.\s*(?:erweiterte|aktualisierte|überarbeitete|neubearbeitete)?[^.]*\bAuflage/i))) {
+			item.edition = match[1];
+		}
+		if (!item.ISBN && (match = paragraph.text.match(/\bISBN[^\d]*([\d][\d\s-]{9,})/i))) {
+			item.ISBN = match[1].replace(/[\s-]/g, '');
+		}
+		if (!item.rights && paragraph.text.startsWith('©')) {
+			item.rights = paragraph.text;
+		}
+	}
+	
+	// the author follows the "von" line
+	for (let i = 0; i < paragraphs.length; i++) {
+		if (!/^von$/i.test(paragraphs[i].text)) continue;
+		for (let j = i + 1; j < paragraphs.length; j++) {
+			if (!paragraphs[j].bold) continue;
+			item.creators.push(ZU.cleanAuthor(authorRemoveTitlesEtc(paragraphs[j].text), 'author'));
+			break;
+		}
+		break;
+	}
+	
+	for (let line of bold) {
+		if (!/C\.\s?H\.\s?Beck/i.test(line)) continue;
+		item.publisher = "Verlag C. H. Beck";
+		if (/München/.test(line)) item.place = "München";
+		var year = line.match(/\b(?:19|20)\d{2}\b/);
+		if (year) item.date = year[0];
+		break;
+	}
 }
 
 function addNote(originalNote, newNote) {
