@@ -1293,7 +1293,7 @@ var testCases = [
 				"libraryCatalog": "beck-online",
 				"pages": "88-95",
 				"publicationTitle": "Sonderheft der Deutschen Notar-Zeitschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DNOTZ-SONDERH-B-2012-S-88-N-1",
+				"url": "https://beck-online.beck.de/default.aspx?vpath=bibdata%2Fzeits%2FDNOTZ-SONDERH%2F2012%2Fcont%2FDNOTZ-SONDERH.2012.88.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1326,7 +1326,7 @@ var testCases = [
 				"reporter": "BKR",
 				"reporterVolume": "2001",
 				"shortTitle": "Infomatec",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-BKR-B-2001-S-99-N-1",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fbkr%2f2001%2fcont%2fbkr.2001.99.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1339,7 +1339,7 @@ var testCases = [
 				"tags": [],
 				"notes": [
 					{
-						"note": "<h2>Additional Metadata</h2><h3>Beschreibung</h3><p>Schadensersatz wegen fehlerhafter Ad-hoc-Mitteilungen („Infomatec”)</p><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:NJW-RR 2001, 1705 ◊NJOZ 2001, 1878 ◊NZG 2002, 429 ◊ZIP 2001, 1881 (m. Anm.) ◊WM 2001 Heft 41, 1944 ◊BeckRS 9998, 3964 ◊NJW-RR 2003, 216 (Ls.) ◊FHZivR 48 Nr. 6053 (Ls.) ◊FHZivR 47 Nr. 2816 (Ls.) ◊FHZivR 47 Nr. 6449 (Ls.) ◊FHZivR 48 Nr. 2514 (Ls.) ◊LSK 2001, 520032 (Ls.) Entscheidungsbesprechungen:WuB I G 7. - 8.01 ◊EWiR 2001, 1049 (Schwark, Eberhard) Weitere Fundstellen:DB 2001, 2334 ◊WuB 2001, 1269 ◊WuB 2001, 1269 (m. Anm. Professor Dr. Frank A. Schäfer)</p><h3>Normen</h3><p>§ WPHG § 15 WpHG; § BOERSG § 88 BörsG; §§ BGB § 823, BGB § 826 BGB</p><h3>Zeitschrift Titel</h3><p>Zeitschrift für Bank- und Kapitalmarktrecht</p>"
+						"note": "<h2>Additional Metadata</h2><h3>Beschreibung</h3><p>Schadensersatz wegen fehlerhafter Ad-hoc-Mitteilungen („Infomatec”)</p><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:NJW-RR 2001, 1705 ◊NJOZ 2001, 1878 ◊NZG 2002, 429 ◊WM 2001 Heft 41, 1944 ◊BeckRS 2001, 8036 ◊NJW-RR 2003, 216 (Ls.) ◊FHZivR 48 Nr. 6053 (Ls.) ◊FHZivR 47 Nr. 2816 (Ls.) ◊FHZivR 47 Nr. 6449 (Ls.) ◊FHZivR 48 Nr. 2514 (Ls.) ◊LSK 2001, 520032 (Ls.) Entscheidungsbesprechung:WuB I G 7. - 8.01 Weitere Fundstellen:DB 2001, 2334 ◊WuB 2001, 1269 (m. Anm. Professor Dr. Frank A. Schäfer) ◊ZIP 2001, 1881</p><h3>Normen</h3><p>§ WPHG § 15 WpHG; § BOERSG § 88 BörsG; §§ BGB § 823, BGB § 826 BGB</p><h3>Zeitschrift Titel</h3><p>Zeitschrift für Bank- und Kapitalmarktrecht</p>"
 					}
 				],
 				"seeAlso": []
@@ -1377,7 +1377,7 @@ var testCases = [
 				"libraryCatalog": "beck-online",
 				"pages": "898-903",
 				"publicationTitle": "Neue Juristische Wochenschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-898-N-1",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fnjw%2f2014%2fcont%2fnjw.2014.898.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1424,7 +1424,7 @@ var testCases = [
 				"libraryCatalog": "beck-online",
 				"pages": "3329-3334",
 				"publicationTitle": "Neue Juristische Wochenschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-3329-N-1",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fnjw%2f2014%2fcont%2fnjw.2014.3329.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1466,7 +1466,7 @@ var testCases = [
 				"libraryCatalog": "beck-online",
 				"pages": "431-436",
 				"publicationTitle": "Gewerblicher Rechtsschutz und Urheberrecht",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-GRUR-B-2014-S-431-N-1",
+				"url": "https://beck-online.beck.de/Default.aspx?vpath=bibdata%2fzeits%2fGRUR%2f2014%2fcont%2fGRUR.2014.431.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1503,7 +1503,7 @@ var testCases = [
 				"libraryCatalog": "beck-online",
 				"pages": "2261-2267",
 				"publicationTitle": "Deutsches Steuerrecht",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DSTR-B-2014-S-2261-N-1",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fdstr%2f2014%2fcont%2fdstr.2014.2261.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1521,148 +1521,29 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://beck-online.beck.de/default.aspx?vpath=bibdata%2Fzeits%2FDNOTZ-SONDERH%2F2012%2Fcont%2FDNOTZ-SONDERH.2012.88.1.htm",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fents%2Flsk%2F2025%2Flsk.2025.29810383.htm&pos=1",
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Best practice – Grundstrukturen des kontinentaleuropäischen Gesellschaftsrechts",
+				"title": "Grundsätzliches und Spezielles zu Sanktionen der EU",
 				"creators": [
 					{
-						"lastName": "Roth",
-						"firstName": "Günter H.",
+						"firstName": "Marcus",
+						"lastName": "Klamert",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Stefan",
+						"lastName": "Bucher",
 						"creatorType": "author"
 					}
 				],
-				"date": "2012",
-				"issue": "1",
-				"journalAbbreviation": "DNotZ-Sonderheft",
+				"date": "2026",
+				"journalAbbreviation": "EuZW-Sonderausgabe 1/2020",
 				"libraryCatalog": "beck-online",
-				"pages": "88-95",
-				"publicationTitle": "Sonderheft der Deutschen Notar-Zeitschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-DNOTZ-SONDERH-B-2012-S-88-N-1",
-				"attachments": [
-					{
-						"title": "HTML"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fnjw%2f2014%2fcont%2fnjw.2014.3329.1.htm",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Zumutbarkeit von Beweiserhebungen und Wohnungsbetroffenheit im Zivilprozess",
-				"creators": [
-					{
-						"firstName": "Christoph",
-						"lastName": "Basler",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Klaus",
-						"lastName": "Meßerschmidt",
-						"creatorType": "author"
-					}
-				],
-				"date": "2014",
-				"abstractNote": "Die Durchführung von Beweisverfahren ist mit Duldungs- und Mitwirkungspflichten von Beweisgegnern und Dritten verbunden, die nur über begrenzte Weigerungsrechte verfügen. Einen Sonderfall bildet der bei „Wohnungsbetroffenheit“ eingreifende letzte Halbsatz des § ZPO § 144 ZPO § 144 Absatz I 3 ZPO. Dessen Voraussetzungen und Reichweite bedürfen der Klärung. Ferner gibt die neuere Rechtsprechung Anlass zu untersuchen, inwieweit auch der Eigentumsschutz einer Beweisaufnahme entgegenstehen kann.",
-				"issue": "46",
-				"journalAbbreviation": "NJW",
-				"libraryCatalog": "beck-online",
-				"pages": "3329-3334",
-				"publicationTitle": "Neue Juristische Wochenschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-3329-N-1",
-				"attachments": [
-					{
-						"title": "HTML"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://beck-online.beck.de/default.aspx?vpath=bibdata/ents/lsk/2014/3500/lsk.2014.35.0537.htm&pos=1",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Zum Folgenbeseitigungsanspruch bei Buchveröffentlichungen - Der Rückrufanspruch",
-				"creators": [
-					{
-						"firstName": "Daniel",
-						"lastName": "Jipp",
-						"creatorType": "author"
-					}
-				],
-				"date": "2014",
-				"journalAbbreviation": "AfP",
-				"libraryCatalog": "beck-online",
-				"pages": "300",
-				"publicationTitle": "AfP",
-				"attachments": [
-					{
-						"title": "HTML"
-					},
-					{
-						"title": "Full Text PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"tags": [],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://beck-online.beck.de/?vpath=bibdata%2fzeits%2fnjw%2f2014%2fcont%2fnjw.2014.898.1.htm",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"title": "Die Entwicklung des Energierechts im Jahr 2013",
-				"creators": [
-					{
-						"firstName": "Boris",
-						"lastName": "Scholtka",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Antje",
-						"lastName": "Baumbach",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Marike",
-						"lastName": "Pietrowicz",
-						"creatorType": "author"
-					}
-				],
-				"date": "2014",
-				"abstractNote": "Der Bericht knüpft an die bisher in dieser Reihe erschienenen Beiträge zur Entwicklung des Energierechts (zuletzt NJW2013, NJW Jahr 2013 Seite 2724) an und zeigt die Schwerpunkte energierechtlicher Entwicklungen in Gesetzgebung und Rechtsanwendung im Jahr 2013 auf.",
-				"issue": "13",
-				"journalAbbreviation": "NJW",
-				"libraryCatalog": "beck-online",
-				"pages": "898-903",
-				"publicationTitle": "Neue Juristische Wochenschrift",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-2014-S-898-N-1",
+				"pages": "14",
+				"publicationTitle": "EuZW-Sonderausgabe 1/2020",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fents%2Flsk%2F2025%2Flsk.2025.29810383.htm&pos=1",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1687,14 +1568,14 @@ var testCases = [
 				"caseName": "OLG Köln, 23.03.2012 - 6 U 67/11",
 				"creators": [],
 				"dateDecided": "2012-03-23",
-				"abstractNote": "Amtliche Leitsätze:\n\t\t\t\t\t1. Die Eltern eines 13-jährigen Sohnes, dem sie einen PC mit Internetanschluss überlassen haben, können ihrer aus § BGB § 832 BGB § 832 Absatz I BGB resultierenden Aufsichtspflicht zur Verhinderung der Teilnahme des Kindes an illegalen sog. Tauschbörsen durch die Installation einer Firewall und eines Passwortes sowie monatliche stichprobenmäßige Kontrollen genügen. Diese Kontrollen sind aber nicht hinreichend durchgeführt worden, wenn die Eltern über Monate das trotz der installierten Schutzmaßnahmen erfolgte Herunterladen zweier Filesharingprogramme nicht entdecken, für die Ikons auf dem Desktop sichtbar waren.\n\t\t\t\t\t2. Die Höhe des dem Rechteinhaber durch die Teilnahme an einer sog. Tauschbörse entstandenen, im Wege der Lizenzanalogie berechneten Schadens ist mangels besser geeigneter Grundlagen an dem GEMA Tarif zu orientieren, der dem zu beurteilenden Sachverhalt am nächsten kommt. Das ist nicht der Tarif VR W 1, sondern der (frühere) Tarif VR-OD 5. Es sind weiter alle in Betracht kommenden Umstände wie die Länge des Zeitraumes, in dem der Titel in die \"Tauschbörse\" eingestellt war, und die Höhe des Lizenzbetrages zu berücksichtigen, der für vergleichbare Titel nach Lizenzierung gezahlt wird. Sind gängige Titel über Monate durch die Tauschbörse öffentlich zugänglichgemacht worden, so kann ein Betrag von 200 € für jeden Titel geschuldet sein.",
+				"abstractNote": "Amtliche Leitsätze:\n              1.Die Eltern eines 13-jährigen Sohnes, dem sie einen PC mit Internetanschluss überlassen haben, können ihrer aus § BGB § 832BGB § 832 Absatz I BGB resultierenden Aufsichtspflicht zur Verhinderung der Teilnahme des Kindes an illegalen sog. Tauschbörsen durch die Installation einer Firewall und eines Passwortes sowie monatliche stichprobenmäßige Kontrollen genügen. Diese Kontrollen sind aber nicht hinreichend durchgeführt worden, wenn die Eltern über Monate das trotz der installierten Schutzmaßnahmen erfolgte Herunterladen zweier Filesharingprogramme nicht entdecken, für die Ikons auf dem Desktop sichtbar waren.\n              2.Die Höhe des dem Rechteinhaber durch die Teilnahme an einer sog. Tauschbörse entstandenen, im Wege der Lizenzanalogie berechneten Schadens ist mangels besser geeigneter Grundlagen an dem GEMA Tarif zu orientieren, der dem zu beurteilenden Sachverhalt am nächsten kommt. Das ist nicht der Tarif VR W 1, sondern der (frühere) Tarif VR-OD 5. Es sind weiter alle in Betracht kommenden Umstände wie die Länge des Zeitraumes, in dem der Titel in die \"Tauschbörse\" eingestellt war, und die Höhe des Lizenzbetrages zu berücksichtigen, der für vergleichbare Titel nach Lizenzierung gezahlt wird. Sind gängige Titel über Monate durch die Tauschbörse öffentlich zugänglichgemacht worden, so kann ein Betrag von 200 € für jeden Titel geschuldet sein.",
 				"court": "OLG Köln",
 				"docketNumber": "6 U 67/11",
-				"extra": "Jurisdiction: de\nGenre: Urt.",
-				"firstPage": "9546",
+				"extra": "Jurisdiction: de\nECLI:DE:OLGK:2012:0323.6U67.11.00\nGenre: Urt.",
+				"firstPage": "09546",
 				"reporter": "BeckRS",
 				"reporterVolume": "2012",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-BECKRS-B-2012-N-09546",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fents%2Fbeckrs%2F2012%2Fcont%2Fbeckrs.2012.09546.htm&anchor=Y-300-Z-BECKRS-B-2012-N-09546",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1707,7 +1588,7 @@ var testCases = [
 				"tags": [],
 				"notes": [
 					{
-						"note": "<h2>Additional Metadata</h2><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:MMR 2012, 387 (m. Anm. Hoffmann) ◊NJOZ 2013, 365 ◊ZUM 2012, 697 ◊LSK 2012, 250148 (Ls.) Entscheidungsbesprechung:GRUR-Prax 2012, 238 (Dr. Christian Dietrich) Weitere Fundstellen:CR 2012, 397 ◊K & R 2012, 437 (Ls.) ◊MD 2012, 621 ◊WRP 2012, 1007</p><h3>Normen</h3><p>Normenketten: BGB § BGB § 683 S. 1, § 670, § 832 Abs. 1 UrhG § URHG § 19a, § 97 Abs. 2</p>"
+						"note": "<h2>Additional Metadata</h2><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:MMR 2012, 387 (m. Anm. Hoffmann) ◊NJOZ 2013, 365 ◊ZUM 2012, 697 ◊LSK 2012, 250148 (Ls.) Entscheidungsbesprechung:GRUR-Prax 2012, 238 (Dr. Christian Dietrich) Weitere Fundstellen:CR 2012, 397 ◊K & R 2012, 437 (Ls.) ◊MD 2012, 621 ◊WRP 2012, 1007</p><h3>Normen</h3><p>Normenketten: BGB § BGB § 683 S. 1, § BGB § 670, § BGB § 832 Abs. BGB § 832 Absatz 1 UrhG § URHG § 19a, § URHG § 97 Abs. URHG § 97 Absatz 2</p>"
 					}
 				],
 				"seeAlso": []
@@ -1730,7 +1611,7 @@ var testCases = [
 				"reporter": "GRUR",
 				"reporterVolume": "2014",
 				"shortTitle": "UPC Telekabel/Constantin Film ua [kino.to]",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-GRUR-B-2014-S-468-N-1",
+				"url": "https://beck-online.beck.de/default.aspx?vpath=bibdata%2Fzeits%2Fgrur%2F2014%2Fcont%2Fgrur.2014.468.1.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1743,7 +1624,7 @@ var testCases = [
 				"tags": [],
 				"notes": [
 					{
-						"note": "<h2>Additional Metadata</h2><h3>Beschreibung</h3><p>EU-konforme unbestimmte Sperrverfügung gegen Internetprovider - UPC Telekabel/Constantin Film ua [kino.to]</p><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:MMR 2014, 397 (m. Anm. Roth) ◊GRUR Int. 2014, 469 ◊NJW 2014, 1577 ◊EuZW 2014, 388 (m. Anm. Karl) ◊ZUM 2014, 494 ◊BeckRS 2014, 80615 ◊BeckEuRS 2014, 417030 ◊LSK 2014, 160153 (Ls.) Entscheidungsbesprechung:GRUR-Prax 2014, 157 (Dr. Stefan Maaßen) Weitere Fundstellen:CELEX 62012CJ0314 ◊EuGRZ 2014, 301 ◊K & R 2014, 329 (m. Anm. Simon Assion) ◊MittdtPatA 2014, 335 (Ls.) ◊WRP 2014, 540</p><h3>Normen</h3><p>AEUV Art. AEUV Artikel 267; Richtlinie 2001/29/EG Art. EWG_RL_2001_29 Artikel 3 EWG_RL_2001_29 Artikel 3 Absatz II, EWG_RL_2001_29 Artikel 8 EWG_RL_2001_29 Artikel 8 Absatz III</p><h3>Zeitschrift Titel</h3><p>Gewerblicher Rechtsschutz und Urheberrecht</p>"
+						"note": "<h2>Additional Metadata</h2><h3>Beschreibung</h3><p>EU-konforme unbestimmte Sperrverfügung gegen Internetprovider - UPC Telekabel/Constantin Film ua [kino.to]</p><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:EuZW 2014, 388 (m. Anm. Karl) ◊NJW 2014, 1577 ◊ZUM 2014, 494 ◊MMR 2014, 397 (m. Anm. Roth) ◊GRUR Int. 2014, 469 ◊BeckRS 2014, 80615 ◊BeckEuRS 2014, 417030 ◊LSK 2014, 160153 (Ls.) Entscheidungsbesprechung:GRUR-Prax 2014, 157 (Dr. Stefan Maaßen) Weitere Fundstellen:CELEX 62012CJ0314 ◊EuGRZ 2014, 301 ◊K & R 2014, 329 (m. Anm. Simon Assion) ◊MittdtPatA 2014, 335 (Ls.) ◊WRP 2014, 540</p><h3>Normen</h3><p>AEUV Art. AEUV Artikel 267; Richtlinie 2001/29/EG Art. EWG_RL_2001_29 Artikel 3 EWG_RL_2001_29 Artikel 3 Absatz II, EWG_RL_2001_29 Artikel 8 EWG_RL_2001_29 Artikel 8 Absatz III</p><h3>Zeitschrift Titel</h3><p>Gewerblicher Rechtsschutz und Urheberrecht</p>"
 					}
 				],
 				"seeAlso": []
@@ -1756,7 +1637,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
-				"caseName": "BVerfG, 27-11-1990 - 1 BvR 402/87 - Indizierung eines pornographischen Romans (\"Josefine Mutzenbacher\")\n zur Fussnote †",
+				"caseName": "BVerfG, 27-11-1990 - 1 BvR 402/87 - Indizierung eines pornographischen Romans (\"Josefine Mutzenbacher\")",
 				"creators": [],
 				"dateDecided": "1990-11-27",
 				"abstractNote": "1. Ein pornographischer Roman kann Kunst i. S. von Art. GG Artikel 5 GG Artikel 5 Absatz III 1 GG sein.\n    2. Die Indizierung einer als Kunstwerk anzusehenden Schrift setzt auch dann eine Abwägung mit der Kunstfreiheit voraus, wenn die Schrift offensichtlich geeignet ist, Kinder oder Jugendliche sittlich schwer zu gefährden (§ 6 Nr. 3 des Gesetzes über die Verbreitung jugendgefährdender Schriften - GjS).\n    3. Die Vorschrift des § 9 II GjS ist verfassungsrechtlich unzulänglich, weil die Auswahl der Beisitzer für die Bundesprüfstelle nicht ausreichend geregelt ist.",
@@ -1766,8 +1647,8 @@ var testCases = [
 				"firstPage": "1471-1475",
 				"reporter": "NJW",
 				"reporterVolume": "1991",
-				"shortTitle": "Indizierung eines pornographischen Romans (\"Josefine Mutzenbacher\")\n zur Fussnote †",
-				"url": "https://beck-online.beck.de/Bcid/Y-300-Z-NJW-B-1991-S-1471-N-1",
+				"shortTitle": "Indizierung eines pornographischen Romans (\"Josefine Mutzenbacher\")",
+				"url": "https://beck-online.beck.de/?vpath=bibdata/zeits/njw/1991/cont/njw.1991.1471.1.htm&pos=4&lasthit=true",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1780,7 +1661,7 @@ var testCases = [
 				"tags": [],
 				"notes": [
 					{
-						"note": "<h2>Additional Metadata</h2><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:NStZ 1991, 188 ◊BVerfGE Band 83, 130 ◊BeckRS 9998, 165476 ◊NVwZ 1991, 663 (Ls.) ◊LSK 1991, 230089 (Ls.) ◊FHOeffR 42 Nr. 13711 (Ls.) ◊FHOeffR 42 Nr. 6327 (Ls.) ◊FHOeffR 42 Nr. 7072 (Ls.) ◊FHOeffR 42 Nr. 13713 (Ls.) Weitere Fundstellen:AfP 1991, 379 ◊AfP 1991, 384 ◊Bespr.: , JZ 1991, 470 ◊BVerfGE 83, 130 ◊DVBl 1991, 261 ◊EuGRZ 1991, 33 ◊JZ 1991, 465 ◊ZUM 1991, 310</p><h3>Normen</h3><p>GG Art. GG Artikel 1 GG Artikel 1 Absatz I, GG Artikel 2 GG Artikel 2 Absatz I, GG Artikel 5 GG Artikel 5 Absatz III 1, GG Artikel 6 GG Artikel 6 Absatz II, GG Artikel 19 GG Artikel 19 Absatz I 2, GG Artikel 19 Absatz IV, GG Artikel 20 GG Artikel 20 Absatz III, GG Artikel 103 GG Artikel 103 Absatz I; GjS §§ 1, 6, 9 II</p><h3>Zeitschrift Titel</h3><p>Neue Juristische Wochenschrift</p>"
+						"note": "<h2>Additional Metadata</h2><h3>Parallelfundstellen</h3><p>Parallelfundstellen: Entscheidungen:BVerfGE Band 83, 130 ◊NStZ 1991, 188 ◊BeckRS 1990, 3455 ◊NVwZ 1991, 663 (Ls.) ◊LSK 1991, 230089 (Ls.) ◊FHOeffR 42 Nr. 13711 (Ls.) ◊FHOeffR 42 Nr. 6327 (Ls.) ◊FHOeffR 42 Nr. 7072 (Ls.) ◊FHOeffR 42 Nr. 13713 (Ls.) Weitere Fundstellen:AfP 1991, 379 ◊AfP 1991, 384 ◊Bespr.: , JZ 1991, 470 ◊BVerfGE 83, 130 ◊DVBl 1991, 261 ◊EuGRZ 1991, 33 ◊JA 1991, 371 ◊JZ 1991, 465 ◊ZUM 1991, 310</p><h3>Normen</h3><p>GG Art. GG Artikel 1 GG Artikel 1 Absatz I, GG Artikel 2 GG Artikel 2 Absatz I, GG Artikel 5 GG Artikel 5 Absatz III 1, GG Artikel 6 GG Artikel 6 Absatz II, GG Artikel 19 GG Artikel 19 Absatz I 2, GG Artikel 19 Absatz IV, GG Artikel 20 GG Artikel 20 Absatz III, GG Artikel 103 GG Artikel 103 Absatz I; GjS §§ 1, 6, 9 II</p><h3>Zeitschrift Titel</h3><p>Neue Juristische Wochenschrift</p>"
 					}
 				],
 				"seeAlso": []
@@ -1815,7 +1696,7 @@ var testCases = [
 				"edition": "38",
 				"encyclopediaTitle": "Beck'scher Online-Kommentar BGB",
 				"libraryCatalog": "beck-online",
-				"url": "https://beck-online.beck.de/Bcid/Y-400-W-beckok-G-BGB-P-489",
+				"url": "https://beck-online.beck.de/?vpath=bibdata/komm/beckok_38_BandBGB/BGB/cont/beckok.BGB.p489.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1833,7 +1714,61 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://beck-online.beck.de/?vpath=bibdata%2Fkomm%2FBeckOGK_64_BandBGB%2FBGB%2Fcont%2FBECKOGK%2eBGB%2eP442%2eglA%2eglIII%2egl2%2ehtm",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fkomm%2Fbeckokarbr_82%2Fbgb%2Fcont%2Fbeckokarbr.bgb.p611a.htm&pos=1&lasthit=True",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "BGB § 611a Arbeitsvertrag",
+				"creators": [
+					{
+						"firstName": "",
+						"lastName": "Joussen",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "",
+						"lastName": "Rolfs",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "",
+						"lastName": "Giesen",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "",
+						"lastName": "Meßling",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "",
+						"lastName": "Udsching",
+						"creatorType": "editor"
+					}
+				],
+				"date": "01.12.2026",
+				"edition": "82",
+				"encyclopediaTitle": "BeckOK Arbeitsrecht",
+				"libraryCatalog": "beck-online",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fkomm%2Fbeckokarbr_82%2Fbgb%2Fcont%2Fbeckokarbr.bgb.p611a.htm&pos=1&lasthit=True",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Bcid/Y-400-W-BECKOGK-G-BGB-P-442-Gl-A-III-2",
 		"items": [
 			{
 				"itemType": "encyclopediaArticle",
@@ -1917,7 +1852,7 @@ var testCases = [
 				"edition": "2",
 				"encyclopediaTitle": "BGB | Schuldrecht",
 				"libraryCatalog": "beck-online",
-				"url": "https://beck-online.beck.de/Bcid/Y-400-W-DauLanKoBGB-G-BGB-P-489",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2fkomm%2fdaulankobgb_2%2fbgb%2fcont%2fdaulankobgb.bgb.p489.htm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1935,15 +1870,15 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fkomm%2Fscheanwhdb_5%2Fcont%2Fscheanwhdb.glsect19.glii.gl2.gla.htm&pos=2&hlwords=on",
+		"url": "https://beck-online.beck.de/?vpath=bibdata%2Fkomm%2FScheAnwHdb_6%2Fcont%2FScheAnwHdb%2Eglsect6%2EglII%2Ehtm",
 		"items": [
 			{
 				"itemType": "encyclopediaArticle",
-				"title": "§ 19 Testamentsvollstreckung",
+				"title": "§ 6 Auslegung letztwilliger Verfügungen",
 				"creators": [
 					{
 						"firstName": "",
-						"lastName": "Lorz",
+						"lastName": "Opris",
 						"creatorType": "author"
 					},
 					{
@@ -1952,11 +1887,11 @@ var testCases = [
 						"creatorType": "editor"
 					}
 				],
-				"date": "2018",
-				"edition": "5",
+				"date": "2024",
+				"edition": "6",
 				"encyclopediaTitle": "Münchener Anwaltshandbuch Erbrecht",
 				"libraryCatalog": "beck-online",
-				"url": "https://beck-online.beck.de/Bcid/Y-400-W-ScheAnwHdb-GL-sect19-II-2-a",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2Fkomm%2FScheAnwHdb_6%2Fcont%2FScheAnwHdb%2Eglsect6%2EglII%2Ehtm",
 				"attachments": [
 					{
 						"title": "HTML"
@@ -1974,7 +1909,36 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://beck-online.beck.de/?vpath=bibdata/komm/KueBuchnerKoDSGVO_2/cont/KueBuchnerKoDSGVO.htm",
+		"url": "https://beck-online.beck.de/?vpath=bibdata/komm/BachmeierHdbAk_2/cont/BachmeierHdbAk%2Ehtm",
+		"items": [
+			{
+				"itemType": "book",
+				"title": "Rechtshandbuch Autokauf",
+				"creators": [
+					{
+						"firstName": "Werner",
+						"lastName": "Bachmeier",
+						"creatorType": "author"
+					}
+				],
+				"date": "2013",
+				"ISBN": "9783406648038",
+				"edition": "2",
+				"libraryCatalog": "beck-online",
+				"place": "München",
+				"publisher": "Verlag C. H. Beck",
+				"rights": "© 2013 Verlag C. H. Beck oHG",
+				"url": "https://beck-online.beck.de/?vpath=bibdata/komm/BachmeierHdbAk_2/cont/BachmeierHdbAk%2Ehtm",
+				"attachments": [],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/?vpath=bibdata%2Fkomm%2FKueBuchnerKoDSGVO_4%2Fcont%2FKueBuchnerKoDSGVO%2Ehtm",
 		"items": [
 			{
 				"itemType": "book",
@@ -1996,6 +1960,11 @@ var testCases = [
 						"creatorType": "contributor"
 					},
 					{
+						"firstName": "Mirko",
+						"lastName": "Bange",
+						"creatorType": "contributor"
+					},
+					{
 						"firstName": "Matthias",
 						"lastName": "Bergt",
 						"creatorType": "contributor"
@@ -2003,11 +1972,6 @@ var testCases = [
 					{
 						"firstName": "Franziska",
 						"lastName": "Boehm",
-						"creatorType": "contributor"
-					},
-					{
-						"firstName": "Benedikt",
-						"lastName": "Buchner",
 						"creatorType": "contributor"
 					},
 					{
@@ -2031,6 +1995,11 @@ var testCases = [
 						"creatorType": "contributor"
 					},
 					{
+						"firstName": "Nina Elisabeth",
+						"lastName": "Herbort",
+						"creatorType": "contributor"
+					},
+					{
 						"firstName": "Tobias",
 						"lastName": "Herbst",
 						"creatorType": "contributor"
@@ -2046,13 +2015,13 @@ var testCases = [
 						"creatorType": "contributor"
 					},
 					{
-						"firstName": "Jürgen",
-						"lastName": "Kühling",
+						"firstName": "Frank",
+						"lastName": "Maschmann",
 						"creatorType": "contributor"
 					},
 					{
-						"firstName": "Frank",
-						"lastName": "Maschmann",
+						"firstName": "Paulina Jo",
+						"lastName": "Pesch",
 						"creatorType": "contributor"
 					},
 					{
@@ -2089,22 +2058,17 @@ var testCases = [
 						"firstName": "Thilo",
 						"lastName": "Weichert",
 						"creatorType": "contributor"
-					},
-					{
-						"firstName": "Ri Mirko",
-						"lastName": "Wieczorek",
-						"creatorType": "contributor"
 					}
 				],
-				"date": "2018",
-				"ISBN": "9783406719325",
-				"edition": "2",
+				"date": "2024",
+				"ISBN": "9783406802638",
+				"edition": "4",
 				"libraryCatalog": "beck-online",
 				"place": "München",
 				"publisher": "Verlag C. H. Beck",
-				"rights": "© 2018 Verlag C. H. Beck oHG",
+				"rights": "© 2024 Verlag C.H.Beck oHG",
 				"shortTitle": "Kühling/Buchner, DS-GVO BDSG",
-				"url": "https://beck-online.beck.de/Bcid/Y-400-W-KueBuchnerKoDSGVO",
+				"url": "https://beck-online.beck.de/?vpath=bibdata%2Fkomm%2FKueBuchnerKoDSGVO_4%2Fcont%2FKueBuchnerKoDSGVO%2Ehtm",
 				"attachments": [],
 				"tags": [],
 				"notes": [],
@@ -2133,6 +2097,230 @@ var testCases = [
 				"pages": "1634-1637",
 				"publicationTitle": "Neue Zeitschrift für Verwaltungsrecht",
 				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fzeits%2Fnvwz%2F2023%2Fcont%2Fnvwz.2023.1634.1.htm&pos=4&hlwords=on",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges%2Fbgb%2Fcont%2Fbgb.p433.htm&anchor=Y-100-G-BGB-P-433&jumpType=Jump&jumpWords=433%2Bbgb&readable=Suche%2Bnach%2BNorm%253a%2B433%2Bbgb",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Bürgerliches Gesetzbuch",
+				"creators": [],
+				"section": "§ 433",
+				"shortTitle": "BGB",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges%2Fbgb%2Fcont%2Fbgb.p433.htm&anchor=Y-100-G-BGB-P-433&jumpType=Jump&jumpWords=433%2Bbgb&readable=Suche%2Bnach%2BNorm%253a%2B433%2Bbgb",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges%2Fewg_dsgvo%2Fcont%2Fewg_dsgvo.a6.htm&anchor=Y-100-G-EWG_DSGVO-A-6&jumpType=Jump&jumpWords=6%2Bdsgvo&readable=Suche%2Bnach%2BNorm%253a%2B6%2Bdsgvo",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Datenschutz-Grundverordnung",
+				"creators": [],
+				"section": "Artikel 6",
+				"shortTitle": "VO (EU) 2016/679",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges%2Fewg_dsgvo%2Fcont%2Fewg_dsgvo.a6.htm&anchor=Y-100-G-EWG_DSGVO-A-6&jumpType=Jump&jumpWords=6%2Bdsgvo&readable=Suche%2Bnach%2BNorm%253a%2B6%2Bdsgvo",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fewg_dsgvo%2Fcont%2Fewg_dsgvo.a6.htm&isAktuellGueltigeGesamtversion=True#lawanchor_ewg_dsgvo.a6",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Verordnung (EU) 2016/679 des Europäischen Parlaments und des Rates vom 27. April 2016 zum Schutz natürlicher Personen bei der Verarbeitung personenbezogener Daten, zum freien Datenverkehr und zur Aufhebung der Richtlinie 95/46/EG",
+				"creators": [],
+				"dateEnacted": "27.04.2016",
+				"code": "ABl. L",
+				"codeNumber": "119",
+				"pages": "1",
+				"shortTitle": "Datenschutz-Grundverordnung",
+				"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fewg_dsgvo%2Fcont%2Fewg_dsgvo.a6.htm&isAktuellGueltigeGesamtversion=True#lawanchor_ewg_dsgvo.a6",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fagg%2Fcont%2Fagg.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_agg.inh",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Allgemeines Gleichbehandlungsgesetz",
+				"creators": [],
+				"dateEnacted": "14.08.2006",
+				"code": "BGBl. I",
+				"pages": "1897",
+				"shortTitle": "AGG",
+				"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fagg%2Fcont%2Fagg.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_agg.inh",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fstsog%2Fcont%2Fstsog.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_stsog.inh",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Gesetz über die öffentliche Sicherheit und Ordnung des Landes Sachsen-Anhalt",
+				"creators": [],
+				"dateEnacted": "20.05.2014",
+				"code": "GVBl. LSA",
+				"pages": "182",
+				"shortTitle": "SOG LSA",
+				"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fstsog%2Fcont%2Fstsog.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_stsog.inh",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fkcang%2Fcont%2Fkcang.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_kcang",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Gesetz zum Umgang mit Konsumcannabis",
+				"creators": [],
+				"dateEnacted": "27.03.2024",
+				"code": "BGBl. I",
+				"codeNumber": "109",
+				"pages": "2",
+				"shortTitle": "KCanG",
+				"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fkcang%2Fcont%2Fkcang.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_kcang",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fgmbhg%2Fcont%2Fgmbhg.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_gmbhg.inh",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Gesetz betreffend die Gesellschaften mit beschränkter Haftung",
+				"creators": [],
+				"dateEnacted": "20.05.1898",
+				"code": "RGBl.",
+				"libraryCatalog": "beck-online",
+				"pages": "846",
+				"shortTitle": "GmbHG",
+				"url": "https://beck-online.beck.de/Dokument/Gesamtversion?vpath=bibdata%2Fges%2Fgmbhg%2Fcont%2Fgmbhg.inh.htm&isAktuellGueltigeGesamtversion=True#lawanchor_gmbhg.inh",
+				"attachments": [
+					{
+						"title": "HTML"
+					},
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges_neurlex%2F32017%2Feu_vo_2017_649%2Fcont%2Feu_vo_2017_649.htm&pos=3&hlwords=on",
+		"items": [
+			{
+				"itemType": "statute",
+				"nameOfAct": "Durchführungsverordnung (EU) 2017/649 der Kommission vom 5. April 2017 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter warmgewalzter Flacherzeugnisse aus Eisen, nicht legiertem Stahl oder legiertem Stahl mit Ursprung in der Volksrepublik China",
+				"creators": [],
+				"dateEnacted": "05.04.2017",
+				"code": "ABl. L",
+				"codeNumber": "92",
+				"pages": "68-96",
+				"shortTitle": "VO (EU) 2017/649",
+				"url": "https://beck-online.beck.de/Dokument?vpath=bibdata%2Fges_neurlex%2F32017%2Feu_vo_2017_649%2Fcont%2Feu_vo_2017_649.htm&pos=3&hlwords=on",
 				"attachments": [
 					{
 						"title": "HTML"
