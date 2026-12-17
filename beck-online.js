@@ -511,6 +511,11 @@ function addNote(originalNote, newNote) {
 	return originalNote;
 }
 
+// ECLI of the decision itself, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
+function findEcli(scope) {
+	return scope && scope.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+}
+
 function scrapeCase(doc, url) {
 	var documentClassName = doc.getElementById("dokument").className.toUpperCase();
 	
@@ -538,7 +543,11 @@ function scrapeCase(doc, url) {
 			}
 		}
 		if (caseName) {
-			item.shortTitle = caseName.trim().replace(/^\*|\*$/, '').trim();
+			// e.g. NJW 1991, 1471: the heading ends with a footnote marker
+			item.shortTitle = caseName.replace(/\s*zur Fussnote[\s\S]*$/, '')
+				.trim()
+				.replace(/^\*|\*$/, '')
+				.trim();
 		}
 	}
 	
@@ -549,14 +558,20 @@ function scrapeCase(doc, url) {
 		item.court = ZU.xpathText(courtLine, './span[@class="gericht"] | ./span[@class="GERICHT"]');
 	}
 	else {
-		alternativeLine = ZU.xpathText(doc, '//span[@class="entscheidung"]');
+		// Some decisions have no court line, only a single line such as
+		// "OLG Köln: Beschluss vom 23.03.2012 - 6 U 67/11". That is rare, so
+		// no test case covers this branch.
+		alternativeLine = ZU.xpathText(doc, '//span[@class="entscheidung"]') || '';
 		// example: OLG Köln: Beschluss vom 23.03.2012 - 6 U 67/11
-		alternativeData = alternativeLine.match(/^([A-Za-zÖöÄäÜüß ]+): \b(.*?Urteil|.*?Urt\.|.*?Beschluss|.*?Beschl\.) vom (\d\d?\.\s*\d\d?\.\s*\d\d\d\d) - ([\w\s/]*)/i);
-		item.court = ZU.trimInternal(alternativeData[1]);
+		alternativeData = alternativeLine.match(/^([A-Za-zÖöÄäÜüß ]+): \b(.*?Urteil|.*?Urt\.|.*?Beschluss|.*?Beschl\.) vom (\d\d?\.\s*\d\d?\.\s*\d\d\d\d) - ([\w\s/]*)/i) || [];
+		item.court = alternativeData[1] ? ZU.trimInternal(alternativeData[1]) : '';
 	}
 	
 	// add jurisdiction to item.extra - in accordance with citeproc-js - for compatability with Zotero-MLZ
 	item.extra = "";
+	if (!item.court) {
+		item.court = "";
+	}
 	if (item.court.indexOf('EuG') == 0) {
 		item.extra += "Jurisdiction: europa.eu";
 	}
@@ -569,22 +584,29 @@ function scrapeCase(doc, url) {
 		decisionDateStr = alternativeData[3];
 	}
 	// e.g. 24. 9. 2001 or 24-9-1990
-	item.dateDecided = decisionDateStr.replace(/(\d\d?)[.-]\s*(\d\d?)[.-]\s*(\d\d\d\d)/, "$3-$2-$1");
+	item.dateDecided = (decisionDateStr || "").replace(/(\d\d?)[.-]\s*(\d\d?)[.-]\s*(\d\d\d\d)/, "$3-$2-$1");
 	
 	item.docketNumber = ZU.xpathText(doc, '(//span[@class="az"])[1]');
 	if (item.docketNumber === null) {
 		item.docketNumber = alternativeData[4];
 	}
 	
-	// ECLI from the metadata table, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
-	var ecliMatch = doc.body.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+	// ECLI from the metadata box, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0";
+	// the text itself may cite other decisions by their ECLI, so the body is
+	// not searched. Some pages only carry the ECLI in the footer block.
+	var ecliMatch = findEcli(doc.querySelector('.beckrsbox')) || findEcli(doc.querySelector('.ecliBottom'));
 	if (ecliMatch) {
 		item.extra += '\n' + ecliMatch[0].replace(/\s+/g, '');
 	}
 	
-	item.title = item.court + ", " + decisionDateStr + " - " + item.docketNumber;
+	if (item.court && decisionDateStr && item.docketNumber) {
+		item.title = item.court + ", " + decisionDateStr + " - " + item.docketNumber;
+	}
+	else {
+		item.title = [item.court, decisionDateStr, item.docketNumber].filter(Boolean).join(", ");
+	}
 	if (item.shortTitle) {
-		item.title += " - " + item.shortTitle;
+		item.title = item.title ? item.title + " - " + item.shortTitle : item.shortTitle;
 	}
 	
 	var decisionType;
@@ -654,17 +676,8 @@ function scrapeCase(doc, url) {
 		if (publicationTitle) {
 			note = addNote(note, "<h3>Zeitschrift Titel</h3><p>" + ZU.trimInternal(publicationTitle) + "</p>");
 		}
-		
-		// e.g. ArbrAktuell 2014, 150
-		var shortCitation = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="citation"]');
-		var pagesStart = ZU.trimInternal(shortCitation.substr(shortCitation.lastIndexOf(",") + 1));
-		var pagesEnd = ZU.xpathText(doc, '(//span[@class="pg"])[last()]');
-		if (pagesEnd) {
-			item.pages = pagesStart + "-" + pagesEnd;
-		}
-		else {
-			item.pages = pagesStart;
-		}
+
+		item.pages = citationPages(doc);
 	}
 	
 	if (note.length != 0) {
@@ -684,7 +697,7 @@ function scrape(doc, url) {
 	var documentClassName = dokument.className.toUpperCase();
 
 	// use different scraping function for documents in LSK
-	if (documentClassName == 'LSK') {
+	if (documentClassName == 'LSK' || isLSK(doc, url)) {
 		scrapeLSK(doc, url);
 		return;
 	}
@@ -793,18 +806,7 @@ function scrape(doc, url) {
 		}
 	}
 	
-	// e.g. ArbrAktuell 2014, 150
-	var shortCitation = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="citation"]');
-	if (shortCitation) {
-		var pagesStart = ZU.trimInternal(shortCitation.substr(shortCitation.lastIndexOf(",") + 1));
-	}
-	var pagesEnd = ZU.xpathText(doc, '(//span[@class="pg"])[last()]');
-	if (pagesEnd) {
-		item.pages = pagesStart + "-" + pagesEnd;
-	}
-	else {
-		item.pages = pagesStart;
-	}
+	item.pages = citationPages(doc);
 	
 	item.abstractNote = ZU.xpathText(doc, '//div[@class="abstract"]') || ZU.xpathText(doc, '//div[@class="leitsatz"]');
 	if (item.abstractNote) {
@@ -816,6 +818,15 @@ function scrape(doc, url) {
 	}
 	
 	finalize(doc, url, item);
+}
+
+// first page from the citation (e.g. "ArbrAktuell 2014, 150"), last page from
+// the last page marker
+function citationPages(doc) {
+	var shortCitation = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="citation"]') || '';
+	var pagesStart = ZU.trimInternal(shortCitation.substr(shortCitation.lastIndexOf(",") + 1));
+	var pagesEnd = ZU.xpathText(doc, '(//span[@class="pg"])[last()]');
+	return pagesStart && pagesEnd ? pagesStart + "-" + pagesEnd : pagesStart;
 }
 
 function cleanNodeText(node) {
@@ -893,34 +904,45 @@ function scrapeStatute(doc, url) {
 	var h1TitleElem = doc.querySelector('h1.title');
 	var ltitleElem = doc.querySelector('h1.title .ltitle') || doc.querySelector('.ltitle');
 	var regabbrevElem = doc.querySelector('h1.title .regabbrev') || doc.querySelector('.regabbrev');
+	var stitleElem = doc.querySelector('h1.title .stitle') || doc.querySelector('.stitle');
 
 	var ltitle = ltitleElem ? cleanNodeText(ltitleElem) : null;
 	var regabbrev = regabbrevElem ? cleanNodeText(regabbrevElem) : null;
+	var stitle = stitleElem ? cleanNodeText(stitleElem) : null;
 
 	// If no explicit .ltitle, check h1.title directly
 	if (!ltitle && h1TitleElem) {
 		var clone = h1TitleElem.cloneNode(true);
-		var regChild = clone.querySelector('.regabbrev');
-		if (regChild) {
+		for (let regChild of clone.querySelectorAll('.regabbrev, .stitle')) {
 			regChild.remove();
 		}
 		ltitle = cleanNodeText(clone);
 	}
 
 	var nameOfAct = ltitle;
-	var shortTitle = regabbrev;
+	// The parenthetical after the long title is the short form: "AGG" in
+	// .regabbrev, "Datenschutz-Grundverordnung" in .stitle when the official
+	// number of an EU regulation is already part of the long title. Laws that
+	// have both list the long name first, then the abbreviation in .regabbrev
+	// ("Konsumcannabisgesetz – KCanG"), so the abbreviation wins.
+	var shortTitle = regabbrev || stitle;
+	if (shortTitle) {
+		shortTitle = shortTitle.replace(/^\[\s*|\s*\]$/g, "").trim();
+	}
 
-	// Check norm table in .dk2table
-	var abkElem = doc.querySelector('.dk2table table tr:not(.bf_desc) td:nth-child(1) span.abk')
-		|| doc.querySelector('.dk2table table tr:nth-child(2) td:nth-child(1)');
-	var gesElem = doc.querySelector('.dk2table table tr:not(.bf_desc) td:nth-child(2) span.ges')
-		|| doc.querySelector('.dk2table table tr:nth-child(2) td:nth-child(2)');
+	// Norm table in the document header: .dk2table on document views,
+	// .dk2 on Gesamtversionen. Column 1 is the Normabkürzung, column 2 the Normtitel
+	var normTable = doc.querySelector('.dk2table table') || doc.querySelector('.dk2 table');
+	var abkElem = normTable && (normTable.querySelector('tr:not(.bf_desc) td:nth-child(1) span.abk')
+		|| normTable.querySelector('tr:not(.bf_desc) td:nth-child(1)'));
+	var gesElem = normTable && (normTable.querySelector('tr:not(.bf_desc) td:nth-child(2) span.ges')
+		|| normTable.querySelector('tr:not(.bf_desc) td:nth-child(2)'));
 
 	var abk = abkElem ? cleanNodeText(abkElem) : null;
 	var ges = gesElem ? cleanNodeText(gesElem) : null;
 
 	if (!shortTitle && abk) {
-		shortTitle = abk;
+		shortTitle = abk.replace(/^\[\s*|\s*\]$/g, "").trim();
 	}
 
 	if (!nameOfAct && ges) {
@@ -942,20 +964,23 @@ function scrapeStatute(doc, url) {
 	}
 
 	// 2. Section (e.g. § 433, § 13, Art. 5)
+	// A Gesamtversion covers the whole act, so there is no single provision
 	var sectionCandidate = null;
-	var paragrHeading = doc.querySelector('h2.paragr .paragr')
-		|| doc.querySelector('h2.paragr');
-	if (paragrHeading && paragrHeading.textContent) {
-		sectionCandidate = cleanNodeText(paragrHeading);
-	}
-	if (!sectionCandidate) {
-		var parnrElem = doc.querySelector('span.parnr');
-		if (parnrElem && parnrElem.textContent) {
-			sectionCandidate = cleanNodeText(parnrElem);
+	if (!isGesamtversion(doc)) {
+		var paragrHeading = doc.querySelector('h2.paragr .paragr')
+			|| doc.querySelector('h2.paragr');
+		if (paragrHeading && paragrHeading.textContent) {
+			sectionCandidate = cleanNodeText(paragrHeading);
+		}
+		if (!sectionCandidate) {
+			var parnrElem = doc.querySelector('span.parnr');
+			if (parnrElem && parnrElem.textContent) {
+				sectionCandidate = cleanNodeText(parnrElem);
+			}
 		}
 	}
 	if (sectionCandidate) {
-		var mPar = sectionCandidate.match(/(?:§+|Art(?:ikel)?\.?)\s*\d+\s*[a-z]?/i);
+		var mPar = sectionCandidate.match(/(?:§+|Art(?:ikel)?\.?)\s*\d+\s*[a-z]?\b/i);
 		if (mPar) {
 			item.section = ZU.trimInternal(mPar[0]);
 		}
@@ -983,31 +1008,20 @@ function scrapeStatute(doc, url) {
 		}
 	}
 
-	// Fallback for dateEnacted: span.ikdate_akt (e.g. "Text gilt ab 01.01.2002" in BGB § 433)
-	// (Note: Do NOT match vkdate or "Verkündungsblatt ausgewertet bis", which is editorial status)
-	if (!dateEnacted) {
-		var ikElem = doc.querySelector('span.ikdate_akt')
-			|| doc.querySelector('span.ikdate');
-		if (ikElem && ikElem.textContent) {
-			dateEnacted = parseGermanDate(cleanNodeText(ikElem));
-		}
-		else {
-			var ikText = ZU.xpathText(doc, '//*[contains(text(), "Text gilt")]');
-			if (ikText) {
-				dateEnacted = parseGermanDate(ikText);
-			}
-		}
-	}
+	// No dateEnacted fallback on span.ikdate ("Text gilt seit 01.01.2002"):
+	// that is the entry into force of the current version, not the date of
+	// enactment. Citation practice uses the promulgation date ("Vom ..."),
+	// so leave the field empty when only the entry into force is known.
 	if (dateEnacted) {
 		item.dateEnacted = dateEnacted;
 	}
 
-	// 4. Fundstelle / pubref
-	var pubrefElems = doc.querySelectorAll('h4.pubref');
+	// 4. Fundstelle / pubref; older "neurlex" pages have an unclassed <h4>
+	var pubrefElems = doc.querySelectorAll('h4.pubref, #dokcontent > h4');
 	var pubrefTarget = null;
 	for (var i = 0; i < pubrefElems.length; i++) {
 		var pText = cleanNodeText(pubrefElems[i]);
-		if (/(?:BGBl|RGBl|BAnz|BStBl|GVBl|GBl|GV\.\s*NRW|BayGVBl|Nds\.\s*GVBl|BWGBl|ABl|BBl|AS|LGBl|S\.\s*\d+)/i.test(pText)) {
+		if (/(?:BGBl|RGBl|BAnz|BStBl|GVBl|GBl|GV\.\s*NRW|BayGVBl|Nds\.\s*GVBl|BWGBl|ABl|BBl|\bAS\b|LGBl|S\.\s*\d+)/i.test(pText)) {
 			pubrefTarget = pText;
 			break;
 		}
@@ -1025,8 +1039,13 @@ function scrapeStatute(doc, url) {
 		var pages = null;
 		var pubYear = null;
 		var publicLawNumber = null;
+		var codeIsGuess = false;
 
 		var rest = firstPub;
+
+		// HGB and other imperial laws spell out the organ ("Reichsgesetzbl."),
+		// the citation abbreviates it as RGBl.
+		rest = rest.replace(/^Reichs-?Gesetzbl\.?/i, 'RGBl.');
 
 		// BGBl / RGBl / BStBl
 		var mBgbl = rest.match(/^(BGBl|RGBl|BStBl)\.?(?:\s*(\d{4}))?\s*(?:(Teil\s*I{1,3}|I{1,3}))?/i);
@@ -1068,6 +1087,12 @@ function scrapeStatute(doc, url) {
 				if (mAbl) {
 					code = 'ABl. ' + mAbl[2].toUpperCase();
 					rest = rest.substring(mAbl[0].length).trim();
+					// issue number of the Official Journal, e.g. "ABl. L 119 vom 4.5.2016, S. 1"
+					var mAblIssue = rest.match(/^(\d+)\b/);
+					if (mAblIssue) {
+						codeNumber = mAblIssue[1];
+						rest = rest.substring(mAblIssue[0].length).trim();
+					}
 				}
 				else {
 					var mOther = rest.match(/^(BayGVBl\.?|Nds\.\s*GVBl\.?|GV\.\s*NRW\.?|BWGBl\.?|GBl\.\s*BW|BBl\.?|AS|LGBl\.?(?:\s*[A-ZÄÖÜa-zäöü.-]+)?|[A-Za-zÄÖÜäöü.]*(?:GVBl|GBl)\.?(?:\s*[A-ZÄÖÜa-zäöü.-]+)?)/i);
@@ -1079,6 +1104,7 @@ function scrapeStatute(doc, url) {
 						var mFb = rest.match(/^([^0-9,;]+)/);
 						if (mFb) {
 							code = mFb[1].trim();
+							codeIsGuess = true;
 							rest = rest.substring(mFb[0].length).trim();
 						}
 					}
@@ -1119,22 +1145,27 @@ function scrapeStatute(doc, url) {
 				if (mNr) {
 					publicLawNumber = mNr[1];
 				}
+				// no "any number is the page" fallback: it turned "BGBl. 2024 I
+				// Nr. 109" and dates such as "BAnz AT 12.01.2020" into pages
 				var mTwo = rest.match(/(\d{4})\s+(\d+)/);
 				if (mTwo) {
 					pubYear = mTwo[1];
 					pages = mTwo[2];
 				}
-				else {
-					var mOne = rest.match(/\b(\d+)\b/);
-					if (mOne) {
-						pages = mOne[1];
-					}
+				// a bare number after the gazette is its page, e.g. "BGBl. I 1897"
+				else if (/^\d+$/.test(rest)) {
+					pages = rest;
 				}
 			}
 		}
 
 		if (pages) {
 			item.pages = pages;
+		}
+		// a code from the catch-all pattern is only trusted next to a page,
+		// otherwise it is mostly prose such as "Neugefasst durch Bek. v."
+		else if (codeIsGuess) {
+			delete item.code;
 		}
 		if (codeNumber) {
 			item.codeNumber = codeNumber;
