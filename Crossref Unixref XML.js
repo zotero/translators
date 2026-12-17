@@ -11,7 +11,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 1,
-	"lastUpdated": "2026-10-12 18:02:00"
+	"lastUpdated": "2026-12-03 08:21:30"
 }
 
 /*
@@ -109,7 +109,9 @@ function parseCreators(node, item, typeOverrideMap) {
 		var creatorXML = contributor;
 		var creator = {};
 
-		var role = creatorXML.getAttribute("contributor_role");
+		// Schema 5.5.0 also gives roles as <role> elements, which may replace contributor_role
+		var role = creatorXML.getAttribute("contributor_role")
+			|| ZU.xpathText(creatorXML, 'role[@vocab="crossref"][@type="author" or @type="editor" or @type="translator"][1]/@type');
 		if (typeOverrideMap && typeOverrideMap[role] !== undefined) {
 			creator.creatorType = typeOverrideMap[role];
 		}
