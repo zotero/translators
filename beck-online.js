@@ -57,6 +57,7 @@ var mappingClassNameToItemType = {
 // build a regular expression for author cleanup in authorRemoveTitlesEtc()
 var authorTitlesEtc = ['\\/',
 	'Dr\\.',
+	'Univ\\.-',
 	'\\b[ji]ur\\.',
 	'\\bh\\. c\\.',
 	'Prof\\.',
@@ -69,6 +70,8 @@ var authorTitlesEtc = ['\\/',
 	'Fachanwalt für Insolvenzrecht',
 	'Rechtsanw[aä]lt(?:e|in)?',
 	'Richter am (?:AG|LG|OLG|BGH)',
+	'\\bRi(?:AG|LG|OLG|BGH|VG|OVG|BSG|BFH|ArbG|SG|FG)\\b',
+	'\\bhabil\\.',
 	'\\bzur Fussnote',
 	'LL\\.\\s?M\\.(?: \\(UCLA\\))?',
 	'^Von',
@@ -83,20 +86,39 @@ function isStatute(doc) {
 		return true;
 	}
 	var dok = doc.getElementById("dokument");
-	if (dok && dok.className && /\b(gesparagr|gesetz)\b/i.test(dok.className)) {
+	if (dok && dok.className && /\b(gesparagr|gesetz|neurlex)\b/i.test(dok.className)) {
 		return true;
 	}
 	var dokcontent = doc.getElementById("dokcontent");
 	if (dokcontent) {
 		var filename = dokcontent.getAttribute("data-filename") || "";
-		if (/[\\/]ges[\\/]/i.test(filename)) {
+		// newer acts live under "ges_neurlex" (ges_neurlex/32017/eu_vo_...)
+		if (/(?:%2F|[\\/])ges[a-z_]*(?:%2F|[\\/])/i.test(filename)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-function detectWeb(doc, _url) {
+// the Beck'sche Leitsatz-Kartei is served under "ents/lsk" but with the class
+// of a court decision; only article records carry the metadata box, records
+// on decisions are left to the case scraper
+function isLSK(doc, url) {
+	return /bibdata(?:%2F|[\\/])ents(?:%2F|[\\/])lsk(?:%2F|[\\/])/i.test(url || "")
+		&& !!doc.querySelector('.beckrsbox .title');
+}
+
+// "Gesamte Vorschrift": the whole act rather than a single provision
+function isGesamtversion(doc) {
+	if (doc.getElementById('gesamtversion')) {
+		return true;
+	}
+	var dokcontent = doc.getElementById('dokcontent');
+	var filename = (dokcontent && dokcontent.getAttribute('data-filename')) || '';
+	return /gesamtversionen/i.test(filename);
+}
+
+function detectWeb(doc, url) {
 	var dokument = doc.getElementById("dokument");
 	if (!dokument) {
 		if (isStatute(doc)) {
@@ -104,7 +126,13 @@ function detectWeb(doc, _url) {
 		}
 		return getSearchResults(doc, true) ? "multiple" : false;
 	}
-	
+
+	// LSK records are served with the class of a court decision; scrape()
+	// recognises them by their path, so detection has to do the same
+	if (isLSK(doc, url)) {
+		return "journalArticle";
+	}
+
 	var type = mappingClassNameToItemType[dokument.className.toUpperCase()];
 	// Z.debug(dokument.className.toUpperCase());
 	if (type == 'multiple') {
@@ -164,6 +192,28 @@ function authorRemoveTitlesEtc(authorStr) {
 	return ZU.trimInternal(ZU.trimInternal(authorStr).replace(authorRegEx, ""));
 }
 
+// title page entries end with the degrees, e.g. "Jürgen Kühling, LL. M."
+function cleanBookName(name) {
+	return authorRemoveTitlesEtc(ZU.trimInternal(name))
+		// e.g. "Alexander Dix, (Lond.)"
+		.replace(/[\s,;:]+$/, '')
+		.replace(/,\s*\([^)]*\)$/, '');
+}
+
+// whether an item already has a creator with this name
+function hasCreator(item, name) {
+	var parts = name.split(' ');
+	var lastName = parts.pop().toLowerCase();
+	var firstName = parts.join(' ').toLowerCase();
+	for (let creator of item.creators) {
+		if ((creator.lastName || '').toLowerCase() == lastName
+			&& (creator.firstName || '').toLowerCase() == firstName) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The header table prefixes the title with the author's surname(s), e.g.
 // "Bruns: Kündigungsbeschränkung ...". Remove that prefix only if every
 // surname matches a scraped creator.
@@ -187,6 +237,23 @@ function removeAuthorPrefixFromTitle(title, creators) {
 	return ZU.trimInternal(match[2]);
 }
 
+// Editors in the citation line are prefixed with a label ("Hrsg.",
+// "Hrsg:", "GesamtHrsg:"); the label is not part of any name
+function addEditors(item, editorString) {
+	var editors = editorString.split("/");
+	for (let i = 0; i < editors.length; i++) {
+		var editor = ZU.trimInternal(editors[i])
+			.replace(/^(?:Gesamt\s*)?Hrsg\.?\s*:?\s*(?:v\.|von)?\s*/i, "");
+		if (!editor || /^(?:Gesamt\s*)?(?:Hrsg|Hg)\.?$/i.test(editor)) {
+			continue;
+		}
+		var creator = ZU.cleanAuthor(editor, 'editor', false);
+		if (creator && creator.lastName) {
+			item.creators.push(creator);
+		}
+	}
+}
+
 function scrapeKommentar(doc, url) {
 	var item = new Zotero.Item("encyclopediaArticle");
 	
@@ -203,7 +270,7 @@ function scrapeKommentar(doc, url) {
 	// e.g. a) Beck'scher Online-Kommentar BGB, Bamberger/Roth
 	// e.g. b) Langenbucher/Bliesener/Spindler, Bankrechts-Kommentar
 	// e.g. c) Scherer, Münchener Anwaltshandbuch Erbrecht
-	var citationFirst = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="citation"]/text()[following-sibling::br and not(preceding-sibling::br)]', null, ' ');// e.g. Beck'scher Online-Kommentar BGB, Bamberger/Roth
+	var citationFirst = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="citation"]/text()[following-sibling::br and not(preceding-sibling::br)]', null, ' ') || '';// e.g. Beck'scher Online-Kommentar BGB, Bamberger/Roth
 	var pos = citationFirst.lastIndexOf(",");
 	if (pos > 0) {
 		item.publicationTitle = ZU.trimInternal(citationFirst.substr(0, pos));
@@ -214,15 +281,12 @@ function scrapeKommentar(doc, url) {
 			|| editorString.toLowerCase().includes("kommentar")
 		) {
 			var temp = item.publicationTitle;
-			item.publicationTitle = editorString;
+			item.publicationTitle = ZU.trimInternal(editorString);
 			editorString = temp;
 		}
 		editorString = editorString.replace(/, /g, '');
 		
-		var editors = editorString.trim().split("/");
-		for (let i = 0; i < editors.length; i++) {
-			item.creators.push(ZU.cleanAuthor(editors[i], 'editor', false));
-		}
+		addEditors(item, editorString);
 	}
 	else {
 		// e.g. Münchener Kommentar zum BGB
@@ -235,18 +299,14 @@ function scrapeKommentar(doc, url) {
 		// e.g. "GesamtHrsg: Gsell/Krüger/Lorenz/Reymann Hrsg: Brückner Stand:" -
 		// the GesamtHrsg names are the encyclopedia's editors, the volume
 		// editor (Hrsg) is ignored and there is no edition
-		var gesamtHrsg = editionText.match(/GesamtHrsg:\s*(.+?)(?:\s+Hrsg:|\s+Stand\b|\s*$)/);
+		var gesamtHrsg = editionText.match(/Gesamt\s*Hrsg\.?\s*:?\s*(.+?)(?=\s+(?:Gesamt\s*)?Hrsg\.?\s*:?|\s+Stand\b|$)/i);
 		if (gesamtHrsg) {
-			var gesamtHrsgEditors = gesamtHrsg[1].split("/");
-			for (let i = 0; i < gesamtHrsgEditors.length; i++) {
-				item.creators.push(ZU.cleanAuthor(ZU.trimInternal(gesamtHrsgEditors[i]), 'editor', false));
-			}
+			addEditors(item, gesamtHrsg[1]);
 		}
-		else if (/\d+/.test(editionText)) {
-			item.edition = editionText.match(/\d+/)[0];
-		}
-		else {
-			item.edition = editionText;
+		// "Stand: 01.02.2016" is a date, not an edition
+		else if (!/^\D*\d{1,2}\.\d{1,2}\.\d{4}/.test(editionText)) {
+			var editionNumber = editionText.match(/\d+/);
+			item.edition = editionNumber ? editionNumber[0] : editionText;
 		}
 	}
 	item.date = ZU.xpathText(doc, '//div[@class="dk2"]//span[@class="stand"]');
@@ -263,31 +323,25 @@ function scrapeKommentar(doc, url) {
 function scrapeLSK(doc, url) {
 	var item = new Zotero.Item(mappingClassNameToItemType.LSK);
 	
-	// description example 1: "Marco Ganzhorn: Ist ein E-Book ein Buch?"
-	// description example 2: "Michael Fricke/Dr. Martin Gerecke: Informantenschutz und Informantenhaftung"
-	// description example 3: "Sara Sun Beale: Die Entwicklung des US-amerikanischen Rechts der strafrechtlichen Verantwortlichkeit von Unternehmen"
-	var description = ZU.xpathText(doc, "//*[@id='dokcontent']/h1");
-	var descriptionItems = description.split(':');
-
-	// authors
-	var authorsString = descriptionItems[0];
+	// the records are served with the class of a court decision; author, title
+	// and source are listed in a metadata box ("Titel:", "Autoren:",
+	// "Fundstellen:")
+	item.title = cleanNodeText(doc.querySelector('.beckrsbox .title p'));
 	
-	var authors = authorsString.split("/");
-
-	for (var index = 0; index < authors.length; ++index) {
-		var author = authorRemoveTitlesEtc(ZU.trimInternal(authors[index]));
-		item.creators.push(ZU.cleanAuthor(author, 'author', false));
+	var authorNodes = doc.querySelectorAll('.beckrsbox .authorline p');
+	for (let node of authorNodes) {
+		var author = authorRemoveTitlesEtc(ZU.trimInternal(node.textContent));
+		if (author) {
+			item.creators.push(ZU.cleanAuthor(author, 'author', false));
+		}
 	}
-	
-	// title
-	item.title = ZU.trimInternal(descriptionItems[1]);
 	
 	// src => journalTitle, date and pages
 	// example 1: "Ganzhorn, CR 2014, 492"
-	// example 2: "Fricke, Gerecke, AfP 2014, 293"
-	// example 3 (no date provided): "Beale, ZStrW Bd. 126, 27"
-	var src = ZU.xpathText(doc, "//div[@class='lsk-fundst']/ul/li");
-	var m = src.trim().match(/([^,]+?)(\b\d{4})?,\s*(\d+)$/);
+	// example 2: "Beale, ZStrW Bd. 126, 27"
+	// example 3: "EuZW-Sonderausgabe 1/2020 2026, 14"
+	var src = cleanNodeText(doc.querySelector('.beckrsbox .fundstelle span.zit'));
+	var m = src.match(/([^,]+?)(\b\d{4})?,\s*(\d+)$/);
 	if (m) {
 		item.pages = m[3];
 		if (m[2]) item.date = m[2];
