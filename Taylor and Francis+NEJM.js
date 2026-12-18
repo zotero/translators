@@ -9,8 +9,9 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-04 17:14:59"
+	"lastUpdated": "2026-12-18 06:56:53"
 }
+
 
 /*
 	***** BEGIN LICENSE BLOCK *****
@@ -118,11 +119,16 @@ async function scrape(doc, url = doc.location.href) {
 			break;
 		}
 		catch (e) {
-			if (i == 2) {
-				throw e;
-			}
 			Zotero.debug(e);
 		}
+	}
+
+	// If the export is still blocked (a 403, or a challenge page instead of
+	// BibTeX), fall back to looking up the DOI
+	if (!/^\s*@\w+\s*\{/.test(bibtexText || '')) {
+		Zotero.debug("Citation export unavailable; falling back to DOI lookup");
+		await scrapeDOI(doc, url, doi);
+		return;
 	}
 
 	// Z.debug(bibtexText)
@@ -138,7 +144,7 @@ async function scrape(doc, url = doc.location.href) {
 	}
 
 	var item;
-	var risItem;
+	var risItem = {};
 	
 	var bibtexTrans = Zotero.loadTranslator("import");
 	bibtexTrans.setTranslator("9cb70025-a888-4a29-a210-93ec52da40d4"); // BibTeX
@@ -170,8 +176,8 @@ async function scrape(doc, url = doc.location.href) {
 	if (!item.title) item.title = "<no title>";	// RIS title can be even worse, it actually says "null"
 	if (risItem.date) item.date = risItem.date; // More complete
 	if (item.date && /^\d{4}$/.test(item.date)) {
-		// Use full date from HTML
-		item.date = ZU.strToISO(text(doc, 'span[property="datePublished"]'));
+		// Use full date from HTML, keeping the year if there is none
+		item.date = ZU.strToISO(text(doc, 'span[property="datePublished"]')) || item.date;
 	}
 	if (item.pages) {
 		item.pages = item.pages.replace('–', '-');
@@ -195,8 +201,29 @@ async function scrape(doc, url = doc.location.href) {
 		item.creators = risItem.creators;
 	}
 
+	addPageData(doc, url, doi, item);
+	item.complete();
+}
+
+
+async function scrapeDOI(doc, url, doi) {
+	let translate = Zotero.loadTranslator('search');
+	translate.setTranslator('b28d0d42-8549-4c6d-83fc-8382874a5cb9'); // DOI Content Negotiation
+	translate.setSearch({ DOI: doi });
+	translate.setHandler('itemDone', (obj, item) => {
+		item.libraryCatalog = 'Taylor and Francis+NEJM';
+		addPageData(doc, url, doi, item);
+		item.complete();
+	});
+	await translate.translate();
+}
+
+
+function addPageData(doc, url, doi, item) {
+	var baseUrl = url.match(/https?:\/\/[^/]+/)[0];
+
 	var subtitle = text(doc, 'h1 + .sub-title > h2');
-	if (subtitle && !item.title.toLowerCase().includes(subtitle.toLowerCase())) {
+	if (subtitle && item.title && !item.title.toLowerCase().includes(subtitle.toLowerCase())) {
 		item.title = item.title.replace(/:$/, '') + ': ' + subtitle;
 	}
 
@@ -205,7 +232,7 @@ async function scrape(doc, url = doc.location.href) {
 	for (let keyword of keywords) {
 		item.tags.push(keyword.textContent.replace(/[;\s]+$/, ''));
 	}
-	
+
 	// add attachments
 	if (url.includes('/doi/epub')) {
 		item.attachments = [{
@@ -221,8 +248,6 @@ async function scrape(doc, url = doc.location.href) {
 			mimeType: 'application/pdf'
 		}];
 	}
-
-	item.complete();
 }
 
 /** BEGIN TEST CASES **/
