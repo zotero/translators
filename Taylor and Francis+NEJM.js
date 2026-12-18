@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-18 06:56:53"
+	"lastUpdated": "2026-12-18 07:21:29"
 }
 
 
@@ -212,6 +212,24 @@ async function scrapeDOI(doc, url, doi) {
 	translate.setSearch({ DOI: doi });
 	translate.setHandler('itemDone', (obj, item) => {
 		item.libraryCatalog = 'Taylor and Francis+NEJM';
+		// Crossref lists the journal's editor on some NEJM articles
+		if (item.creators.some(c => c.creatorType == 'author')) {
+			item.creators = item.creators.filter(c => c.creatorType == 'author');
+		}
+		// Crossref often has only month and year
+		item.date = ZU.strToISO(item.date) || item.date;
+		if (!/^\d{4}-\d{2}-\d{2}/.test(item.date)) {
+			item.date = ZU.strToISO(text(doc, 'span[property="datePublished"]')) || item.date;
+		}
+		// Crossref usually has no abstract for T&F
+		if (!item.abstractNote) {
+			let paragraphs = doc.querySelectorAll('.abstractSection p');
+			item.abstractNote = Array.from(paragraphs)
+				.map(p => ZU.trimInternal(p.textContent))
+				.filter(Boolean)
+				.join('\n') || ZU.trimInternal(text(doc, '.abstractSection'))
+				.replace(/^abstract:?\s*/i, '');
+		}
 		addPageData(doc, url, doi, item);
 		item.complete();
 	});
@@ -278,14 +296,15 @@ var testCases = [
 				],
 				"date": "2008-12-01",
 				"DOI": "10.1080/17487870802543480",
-				"ISSN": "1748-7870",
+				"ISSN": "1748-7870, 1748-7889",
 				"abstractNote": "This article analyzes the evolution of informal employment in Peru from 1986 to 2001. Contrary to what one would expect, the informality rates increased steadily during the 1990s despite the introduction of flexible contracting mechanisms, a healthy macroeconomic recovery, and tighter tax codes and regulation. We explore different factors that may explain this upward trend including the role of labor legislation and labor allocation between/within sectors of economic activity. Finally, we illustrate the negative correlation between productivity and informality by evaluating the impacts of the Youth Training PROJOVEN Program that offers vocational training to disadvantaged young individuals. We find significant training impacts on the probability of formal employment for both males and females.",
 				"issue": "4",
-				"itemID": "doi:10.1080/17487870802543480",
+				"journalAbbreviation": "Journal of Economic Policy Reform",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "229-245",
 				"publicationTitle": "Journal of Economic Policy Reform",
-				"url": "https://doi.org/10.1080/17487870802543480",
+				"url": "http://www.tandfonline.com/doi/abs/10.1080/17487870802543480",
 				"volume": "11",
 				"attachments": [
 					{
@@ -346,14 +365,15 @@ var testCases = [
 				],
 				"date": "2008-12-01",
 				"DOI": "10.1080/17487870802543480",
-				"ISSN": "1748-7870",
+				"ISSN": "1748-7870, 1748-7889",
 				"abstractNote": "This article analyzes the evolution of informal employment in Peru from 1986 to 2001. Contrary to what one would expect, the informality rates increased steadily during the 1990s despite the introduction of flexible contracting mechanisms, a healthy macroeconomic recovery, and tighter tax codes and regulation. We explore different factors that may explain this upward trend including the role of labor legislation and labor allocation between/within sectors of economic activity. Finally, we illustrate the negative correlation between productivity and informality by evaluating the impacts of the Youth Training PROJOVEN Program that offers vocational training to disadvantaged young individuals. We find significant training impacts on the probability of formal employment for both males and females.",
 				"issue": "4",
-				"itemID": "doi:10.1080/17487870802543480",
+				"journalAbbreviation": "Journal of Economic Policy Reform",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "229-245",
 				"publicationTitle": "Journal of Economic Policy Reform",
-				"url": "https://doi.org/10.1080/17487870802543480",
+				"url": "http://www.tandfonline.com/doi/abs/10.1080/17487870802543480",
 				"volume": "11",
 				"attachments": [
 					{
@@ -404,14 +424,15 @@ var testCases = [
 				],
 				"date": "2013-01-01",
 				"DOI": "10.1080/00036846.2011.568404",
-				"ISSN": "0003-6846",
+				"ISSN": "0003-6846, 1466-4283",
 				"abstractNote": "Measuring consumers’ Willingness To Pay (WTP) without considering the level of uncertainty in valuation and the consequent risk premiums will result in estimates that are biased toward lower values. This research proposes a model and method for correctly assessing WTP in cases involving valuation uncertainty. The new method, called Risk Adjustment Mechanism (RAM), is presented theoretically and demonstrated empirically. It is shown that the RAM outperforms the traditional method for assessing WTP, especially in a context of a nonmarket good such as a totally new product.",
 				"issue": "1",
-				"itemID": "doi:10.1080/00036846.2011.568404",
+				"journalAbbreviation": "Applied Economics",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "37-46",
 				"publicationTitle": "Applied Economics",
-				"url": "https://doi.org/10.1080/00036846.2011.568404",
+				"url": "http://www.tandfonline.com/doi/abs/10.1080/00036846.2011.568404",
 				"volume": "45",
 				"attachments": [
 					{
@@ -483,14 +504,15 @@ var testCases = [
 				],
 				"date": "2012-09-27",
 				"DOI": "10.1056/NEJMp1207920",
-				"ISSN": "0028-4793",
+				"ISSN": "0028-4793, 1533-4406",
 				"abstractNote": "In 2011, Texas slashed funding for family planning services and imposed new restrictions on abortion care, affecting the health care of many low-income women. For demographically similar states, Texas's experience may be a harbinger of public health effects to come. Four fundamental principles drive public funding for family planning. First, unintended pregnancy is associated with negative health consequences, including reduced use of prenatal care, lower breast-feeding rates, and poor maternal and neonatal outcomes.1,2 Second, governments realize substantial cost savings by investing in family planning, which reduces the rate of unintended pregnancies and the costs of prenatal, delivery, postpartum, and infant care.3 Third, all Americans have the right to choose the timing and number of their children. And fourth, family planning enables women to attain their educational and career goals and families to provide for their children. These principles led . . .",
 				"issue": "13",
-				"itemID": "doi:10.1056/NEJMp1207920",
+				"journalAbbreviation": "N Engl J Med",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "1179-1181",
 				"publicationTitle": "New England Journal of Medicine",
-				"url": "https://www.nejm.org/doi/full/10.1056/NEJMp1207920",
+				"url": "http://www.nejm.org/doi/10.1056/NEJMp1207920",
 				"volume": "367",
 				"attachments": [
 					{
@@ -520,14 +542,15 @@ var testCases = [
 				],
 				"date": "2003-12-01",
 				"DOI": "10.1080/0308106032000167373",
-				"ISSN": "0308-1060",
+				"ISSN": "0308-1060, 1029-0354",
 				"abstractNote": "This article deals with a multicriteria evaluation of High-Speed Rail, Transrapid Maglev and Air Passenger Transport in Europe. Operational, socio-economic and environmental performance indicators of the specific high-speed transport systems are adopted as the evaluation criteria. By using the entropy method, weights are assigned to particular criteria in order to indicate their relative importance in decision-making. The TOPSIS method is applied to carry out the multicriteria evaluation and selection of the preferable alternative (high-speed system) under given circumstances.",
 				"issue": "6",
-				"itemID": "doi:10.1080/0308106032000167373",
+				"journalAbbreviation": "Transportation Planning and Technology",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "491-512",
 				"publicationTitle": "Transportation Planning and Technology",
-				"url": "https://doi.org/10.1080/0308106032000167373",
+				"url": "http://www.tandfonline.com/doi/full/10.1080/0308106032000167373",
 				"volume": "26",
 				"attachments": [
 					{
@@ -568,7 +591,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
-				"title": "Concentration dependence of CO2 evolution from soil in chamber with low CO2 concentration (< 2,000 ppm), and CO2 diffusion/sorption model in soil",
+				"title": "Concentration dependence of CO<sub>2</sub> evolution from soil in chamber with low CO<sub>2</sub> concentration (< 2,000 ppm), and CO<sub>2</sub> diffusion/sorption model in soil",
 				"creators": [
 					{
 						"lastName": "Naganawa",
@@ -583,14 +606,15 @@ var testCases = [
 				],
 				"date": "1991-09-01",
 				"DOI": "10.1080/00380768.1991.10415050",
-				"ISSN": "0038-0768",
+				"ISSN": "0038-0768, 1747-0765",
 				"abstractNote": "Concentration dependence of CO2 evolution from soil was studied under field and laboratory conditions. Under field conditions, when the CO2 concentration was measured with an infrared gas analyzer (IRGA) in a small and column-shaped chamber placed on the ground, the relationship among the CO2 concentration c (m3 m-3), time t (h), height of the chamber h, a constant rate of CO2 evolution from the soil v (m3 m-2 h-1), and an appropriate constant k, was expressed by the following equation, d c/d t = v/ h—k(c— a) (c=a at t = 0). Although most of the data of measured CO2 evolution fitted to this equation, the applicability of the equation was limited to the data to which a linear equation could not be fitted, because the estimated value of v had a larger error than that estimated by linear regression analysis, as observed by computer simulation. The concentration dependence shown above and some other variations were analyzed based on a sorption/diffusion model, i.e. they were associated with CO2-sorption by the soil and modified by the conditions of CO2 diffusion in the soil.",
 				"issue": "3",
-				"itemID": "doi:10.1080/00380768.1991.10415050",
+				"journalAbbreviation": "Soil Science and Plant Nutrition",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "381-386",
 				"publicationTitle": "Soil Science and Plant Nutrition",
-				"url": "https://doi.org/10.1080/00380768.1991.10415050",
+				"url": "http://www.tandfonline.com/doi/abs/10.1080/00380768.1991.10415050",
 				"volume": "37",
 				"attachments": [
 					{
@@ -643,14 +667,15 @@ var testCases = [
 				],
 				"date": "2016-09-18",
 				"DOI": "10.1080/00014788.2016.1157680",
-				"ISSN": "0001-4788",
+				"ISSN": "0001-4788, 2159-4260",
 				"abstractNote": "This paper examines the credibility of performance audit at the micro-level of practice using the general framework of Birnbaum and Stegner's theory of source credibility in which credibility is dependent upon perceptions of the independence of the auditors, their technical competence and the usefulness of audit findings. It reports the results of a field study of a performance audit by the Australian National Audit Office conducted in a major government department. The paper establishes that problems of auditor independence, technical competence and perceived audit usefulness continue to limit the credibility of performance auditing.",
 				"issue": "6",
-				"itemID": "doi:10.1080/00014788.2016.1157680",
+				"journalAbbreviation": "Accounting and Business Research",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "601-619",
 				"publicationTitle": "Accounting and Business Research",
-				"url": "https://doi.org/10.1080/00014788.2016.1157680",
+				"url": "http://www.tandfonline.com/doi/full/10.1080/00014788.2016.1157680",
 				"volume": "46",
 				"attachments": [
 					{
@@ -691,16 +716,17 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "2023-10-11",
+				"date": "2023-10-12",
 				"DOI": "10.1056/NEJMcibr2307735",
-				"ISSN": "0028-4793",
+				"ISSN": "0028-4793, 1533-4406",
 				"abstractNote": "The 2023 Lasker Award for Basic Medical Research underscores the value of an AI system that predicts the three-dimensional structure of proteins from the one-dimensional sequence of their amino acids.",
 				"issue": "15",
-				"itemID": "doi:10.1056/NEJMcibr2307735",
+				"journalAbbreviation": "N Engl J Med",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "1431-1434",
 				"publicationTitle": "New England Journal of Medicine",
-				"url": "https://www.nejm.org/doi/full/10.1056/NEJMcibr2307735",
+				"url": "http://www.nejm.org/doi/10.1056/NEJMcibr2307735",
 				"volume": "389",
 				"attachments": [
 					{
@@ -735,15 +761,16 @@ var testCases = [
 				],
 				"date": "1996-05-10",
 				"DOI": "10.1300/J150v03n04_02",
-				"ISSN": "1050-7051",
+				"ISSN": "1050-7051, 1541-0897",
 				"abstractNote": "The authors investigate the efficacy of an integrated perspective on perceived service value, derived out of bringing together two consumer behavior research streams, those of utilitarian and behavioral theories. Theoretical, arguments and empirical evidence are used to show that the integrative perspective provides a better representation of perceived value than either the utilitarian or the behavioral perspective alone. Additionally, acquisition utility is shown to be similar to perceived quality, suggesting that a more parsimonious representation of perceived value entails the use of transaction utility and perceived quality as predictor variables. Finally, the authors argue that within a service encounter context, perceived quality of the service assumes more importance than price perceptions in explaining perceived value. Managerial implications and future research directions are discussed.",
 				"issue": "4",
-				"itemID": "doi:10.1300/J150v03n04\\_02",
+				"journalAbbreviation": "Journal of Hospitality & Leisure Marketing",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "5-25",
 				"publicationTitle": "Journal of Hospitality & Leisure Marketing",
 				"shortTitle": "Service Value Determination",
-				"url": "https://doi.org/10.1300/J150v03n04_02",
+				"url": "https://www.tandfonline.com/doi/full/10.1300/J150v03n04_02",
 				"volume": "3",
 				"attachments": [
 					{
@@ -783,14 +810,15 @@ var testCases = [
 				],
 				"date": "2024-08-21",
 				"DOI": "10.1080/01457632.2023.2255811",
-				"ISSN": "0145-7632",
+				"ISSN": "0145-7632, 1521-0537",
 				"abstractNote": "By using ice slurry generated through a supercooler as storage, it is possible to reduce energy consumption due to high energy density and heat transfer rate along with the phase change. The supercooled water will then be disturbed to create ice crystals in a crystallizer. The main challenge is to prevent the formation of ice in the supercooler since this leads to its blockage. One aim of the European H2020 TRI-HP project is to develop icephobic coatings for supercoolers, that promote high-water supercooling and avoid the formation of ice. In this study, three coatings to prevent or depress freezing in supercoolers are investigated. Specialized equipment for testing freezing on submerged surfaces has been developed, and the results have been correlated to standard surface properties like roughness and contact angle. It was found that the submerged surfaces do not necessarily follow normal icing theory, where freeze depression is related to contact angle. Instead, it is believed that the mobility of surface additives in amphiphilic coatings has an important role.",
 				"issue": "15",
-				"itemID": "doi:10.1080/01457632.2023.2255811",
+				"journalAbbreviation": "Heat Transfer Engineering",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "1286-1293",
 				"publicationTitle": "Heat Transfer Engineering",
-				"url": "https://doi.org/10.1080/01457632.2023.2255811",
+				"url": "https://www.tandfonline.com/doi/full/10.1080/01457632.2023.2255811",
 				"volume": "45",
 				"attachments": [
 					{
@@ -830,14 +858,15 @@ var testCases = [
 				],
 				"date": "2024-08-21",
 				"DOI": "10.1080/01457632.2023.2255811",
-				"ISSN": "0145-7632",
+				"ISSN": "0145-7632, 1521-0537",
 				"abstractNote": "By using ice slurry generated through a supercooler as storage, it is possible to reduce energy consumption due to high energy density and heat transfer rate along with the phase change. The supercooled water will then be disturbed to create ice crystals in a crystallizer. The main challenge is to prevent the formation of ice in the supercooler since this leads to its blockage. One aim of the European H2020 TRI-HP project is to develop icephobic coatings for supercoolers, that promote high-water supercooling and avoid the formation of ice. In this study, three coatings to prevent or depress freezing in supercoolers are investigated. Specialized equipment for testing freezing on submerged surfaces has been developed, and the results have been correlated to standard surface properties like roughness and contact angle. It was found that the submerged surfaces do not necessarily follow normal icing theory, where freeze depression is related to contact angle. Instead, it is believed that the mobility of surface additives in amphiphilic coatings has an important role.",
 				"issue": "15",
-				"itemID": "doi:10.1080/01457632.2023.2255811",
+				"journalAbbreviation": "Heat Transfer Engineering",
+				"language": "en",
 				"libraryCatalog": "Taylor and Francis+NEJM",
 				"pages": "1286-1293",
 				"publicationTitle": "Heat Transfer Engineering",
-				"url": "https://doi.org/10.1080/01457632.2023.2255811",
+				"url": "https://www.tandfonline.com/doi/full/10.1080/01457632.2023.2255811",
 				"volume": "45",
 				"attachments": [
 					{
