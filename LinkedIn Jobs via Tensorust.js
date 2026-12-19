@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-19 23:21:10"
+	"lastUpdated": "2026-12-19 23:30:22"
 }
 
 /*
@@ -70,7 +70,7 @@ async function doWeb(doc, url) {
 	if (!fields) return;
 
 	let permission = await Zotero.selectItems({
-		fetch: 'Fetch a public job sample using Tensorust (sends the search keywords and location to tools.tensorust.com)',
+		fetch: 'Fetch and save up to 10 public job listings using Tensorust (sends the search keywords and location to tools.tensorust.com)',
 	});
 	if (!permission?.fetch) return;
 
@@ -88,7 +88,6 @@ async function doWeb(doc, url) {
 		throw new Error('Invalid public job sample');
 	}
 
-	let items = {};
 	let jobs = new Map();
 	for (let row of sample.items) {
 		if (!row || typeof row.id !== 'string' || !/^linkedin:\d+$/.test(row.id)
@@ -101,15 +100,9 @@ async function doWeb(doc, url) {
 		jobURL.hash = '';
 		row = { ...row, url: jobURL.href };
 		jobs.set(row.id, row);
-		items[row.id] = [row.title, row.employer, row.location].filter(value => typeof value === 'string' && value).join(' – ');
 	}
 
-	if (!jobs.size) return;
-	let selected = await Zotero.selectItems(items);
-	if (!selected) return;
-	for (let id of Object.keys(selected)) {
-		let row = jobs.get(id);
-		if (!row) continue;
+	for (let row of jobs.values()) {
 		let item = new Zotero.Item('webpage');
 		item.title = row.title;
 		item.url = row.url;
