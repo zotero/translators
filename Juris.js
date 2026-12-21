@@ -301,7 +301,7 @@ function scrapeCase(doc, url) {
 		}
 	}
 	if (ecli) {
-		item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
+		item.extra += '\n' + ecli;
 	}
 	
 	// type of decision. Save this in item.extra according to citeproc-js

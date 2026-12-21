@@ -123,12 +123,7 @@ function scrape(doc, url, type) {
 		var ecliMatch = doc.body && doc.body.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
 		if (ecliMatch) {
 			var ecli = ecliMatch[0].replace(/\s+/g, '');
-			if (!item.extra) {
-				item.extra = ecli;
-			}
-			else if (!item.extra.includes(ecli)) {
-				item.extra += '\n' + ecli;
-			}
+			item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
 		}
 	}
 	if (type == "statute") {

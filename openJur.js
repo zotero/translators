@@ -89,16 +89,14 @@ function scrape(doc, url) {
 		item.language = 'de';
 		item.url = json.url;
 		
-		// ECLI from the decision page, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
-		let ecliMatch = doc.body.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+		// ECLI from page metadata outside #econtent, so cited decisions are not picked up
+		let metaDoc = doc.body.cloneNode(true);
+		let content = metaDoc.querySelector('#econtent');
+		if (content) content.remove();
+		let ecliMatch = metaDoc.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
 		if (ecliMatch) {
 			let ecli = ecliMatch[0].replace(/\s+/g, '');
-			if (!item.extra) {
-				item.extra = ecli;
-			}
-			else if (!item.extra.includes(ecli)) {
-				item.extra += '\n' + ecli;
-			}
+			item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
 		}
 		
 		item.attachments.push({
