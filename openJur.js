@@ -9,9 +9,8 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-10 12:32:44"
+	"lastUpdated": "2021-10-18 20:30:28"
 }
-
 
 /*
 	***** BEGIN LICENSE BLOCK *****
@@ -88,16 +87,6 @@ function scrape(doc, url) {
 		item.dateDecided = ZU.strToISO(json.date);
 		item.language = 'de';
 		item.url = json.url;
-		
-		// ECLI from page metadata outside #econtent, so cited decisions are not picked up
-		let metaDoc = doc.body.cloneNode(true);
-		let content = metaDoc.querySelector('#econtent');
-		if (content) content.remove();
-		let ecliMatch = metaDoc.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
-		if (ecliMatch) {
-			let ecli = ecliMatch[0].replace(/\s+/g, '');
-			item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
-		}
 		
 		item.attachments.push({
 			title: 'Full Text PDF',

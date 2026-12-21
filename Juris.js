@@ -291,17 +291,12 @@ function scrapeCase(doc, url) {
 	// docketNumber
 	item.docketNumber = scrapeData.Aktenzeichen;
 	
-	// ECLI from the metadata table, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
-	var ecli = null;
-	for (var key in scrapeData) {
-		var ecliMatch = scrapeData[key].match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+	// ECLI from the documentHeader table, e.g. "ECLI:DE:LGSTUTT:2026:1218.7O45.26.00"
+	if (scrapeData.ECLI) {
+		var ecliMatch = scrapeData.ECLI.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
 		if (ecliMatch) {
-			ecli = ecliMatch[0].replace(/\s+/g, '');
-			break;
+			item.extra += '\n' + ecliMatch[0].replace(/\s+/g, '');
 		}
-	}
-	if (ecli) {
-		item.extra += '\n' + ecli;
 	}
 	
 	// type of decision. Save this in item.extra according to citeproc-js
