@@ -265,16 +265,12 @@ function scrape(doc, url) {
 			item.dateDecided = dateMatch[3] + '-' + months[dateMatch[2].toLowerCase()] + '-' + ('0' + dateMatch[1]).slice(-2);
 		}
 		
-		// ECLI from the metadata table, e.g. "ECLI:DE:BGH:2014:150514XBZB7113.0"
-		var ecliMatch = doc.body.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+		// ECLI from the "Title and reference" box (#PP1Contents), e.g. "ECLI:EU:C:2020:795"
+		var ecliBox = doc.getElementById('PP1Contents');
+		var ecliMatch = ecliBox && ecliBox.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
 		if (ecliMatch) {
 			var ecli = ecliMatch[0].replace(/\s+/g, '');
-			if (!item.extra) {
-				item.extra = ecli;
-			}
-			else if (!item.extra.includes(ecli)) {
-				item.extra += '\n' + ecli;
-			}
+			item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
 		}
 	}
 	else {
