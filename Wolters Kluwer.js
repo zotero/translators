@@ -137,19 +137,12 @@ async function scrape(doc, url = doc.location.href) {
 		}
 		var ecli = biblio['ECLI'];
 		if (!ecli) {
-			var ecliContainer = doc.querySelector('.document-body, #document-content, article') || doc.body;
-			if (ecliContainer) {
-				var ecliMatch = ecliContainer.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
-				if (ecliMatch) ecli = ecliMatch[0].replace(/\s+/g, '');
-			}
+			var ecliContainer = doc.querySelector('.case-document-bibliography-container');
+			var ecliMatch = ecliContainer && ecliContainer.textContent.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+			if (ecliMatch) ecli = ecliMatch[0].replace(/\s+/g, '');
 		}
 		if (ecli) {
-			if (!item.extra) {
-				item.extra = ecli;
-			}
-			else if (!item.extra.includes(ecli)) {
-				item.extra += '\n' + ecli;
-			}
+			item.extra = item.extra ? item.extra + '\n' + ecli : ecli;
 		}
 		if (biblio['Entscheidungsname']) item.shortTitle = biblio['Entscheidungsname'];
 		// "Behandelte Themen" → abstract; Rechtsgrundlagen/Verfahrensgang deliberately unmapped
@@ -352,7 +345,7 @@ async function fetchExportAttachment(doc, documentId, documentTitle, url) {
 		// is imported as text/html with full Reader and snapshot preview support.
 		Zotero.debug('Wolters Kluwer: export received, ' + exportHtml.length + ' chars');
 		return {
-			title: documentTitle || 'Snapshot',
+			title: documentTitle || 'HTML',
 			url: url,
 			mimeType: '=?utf-8?B?dGV4dC9odG1s?=',
 			data: btoa(binary)
