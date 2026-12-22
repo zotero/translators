@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2024-01-26 23:24:00"
+	"lastUpdated": "2026-12-22 17:52:30"
 }
 
 /*
@@ -49,7 +49,7 @@ function detectWeb(doc, url) {
 function getSearchResults(doc, checkOnly) {
 	var items = {};
 	var found = false;
-	var rows = doc.querySelectorAll('.nypl-results-item a.title');
+	var rows = doc.querySelectorAll('a[href*="/research-catalog/bib/"]:not([href*="#"])');
 	for (let row of rows) {
 		let href = row.href;
 		let title = ZU.trimInternal(row.textContent);
@@ -61,26 +61,34 @@ function getSearchResults(doc, checkOnly) {
 	return found ? items : false;
 }
 
-function doWeb(doc, url) {
+async function doWeb(doc, url) {
 	if (detectWeb(doc, url) == "multiple") {
-		Zotero.selectItems(getSearchResults(doc, false), function (items) {
-			if (items) ZU.processDocuments(Object.keys(items), scrape);
-		});
+		let items = await Zotero.selectItems(getSearchResults(doc, false));
+		if (!items) return;
+		for (let url of Object.keys(items)) {
+			await scrape(await requestDocument(url), url);
+		}
 	}
 	else {
-		scrape(doc, url);
+		await scrape(doc, url);
 	}
 }
 
-function scrape(doc, _url) {
-	let jsonText = Array.from(doc.querySelectorAll('script:not([src])'))
-		.map(el => el.textContent.trim().replace(/^[^{]*(\{.+\});$/, '$1'))
-		.find(text => text.startsWith('{'));
-	let bib = JSON.parse(jsonText).bib;
+function getPageProps(doc) {
+	return JSON.parse(text(doc, '#__NEXT_DATA__')).props.pageProps;
+}
+
+async function scrape(doc, url) {
+	let id = url.match(/\/bib\/([^/?#]+)/)[1];
+	let { discoveryBibResult: bib, annotatedMarc } = getPageProps(doc);
+	if (!bib || bib.uri != id) {
+		// Page data isn't updated on client-side navigation
+		({ discoveryBibResult: bib, annotatedMarc } = getPageProps(await requestDocument(url)));
+	}
 	
 	// it's easiest we get MARC, but some items don't have it
-	if (bib.annotatedMarc && bib.annotatedMarc.bib.fields.length) {
-		scrapeMARC(bib.annotatedMarc.bib.fields);
+	if (annotatedMarc && annotatedMarc.fields && annotatedMarc.fields.length) {
+		scrapeMARC(annotatedMarc.fields);
 	}
 	else {
 		scrapeNYPLMetadata(bib);
@@ -163,7 +171,7 @@ function scrapeNYPLMetadata(bib) {
 		
 		// search for any mention of the contributor's last name right after
 		// a word that looks like "translation"
-		let translated = bib.title[0].match(/trans(?:\.|lat(?:ion|ed by))[,:]?\s*([^.,/:]+)/i);
+		let translated = (maybe(bib.titleDisplay) || bib.title[0]).match(/trans(?:\.|lat(?:ion|ed by))[,:]?\s*([^.,/:]+)/i);
 		if (translated
 			&& translated[1].toLowerCase().includes(
 				contributor.lastName.toLowerCase())) {
@@ -202,7 +210,7 @@ var testCases = [
 				"title": "The prison and the prisoner",
 				"creators": [
 					{
-						"firstName": "Dorothy Louise Campbell Culver",
+						"firstName": "Dorothy C.",
 						"lastName": "Tompkins",
 						"creatorType": "author"
 					}
@@ -352,107 +360,41 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://www.nypl.org/research/research-catalog/bib/pb7046437",
+		"url": "https://www.nypl.org/research/research-catalog/search?q=sierra%20nevada",
+		"items": "multiple"
+	},
+	{
+		"type": "web",
+		"url": "https://www.nypl.org/research/research-catalog/bib/pb9920927623506421",
 		"items": [
 			{
 				"itemType": "book",
-				"title": "Rumi and Christ: and sublimity of Rumi's love",
+				"title": "Sierra Nevada",
 				"creators": [
 					{
-						"firstName": "Erkan",
-						"lastName": "Turkmen",
+						"firstName": "Verna R.",
+						"lastName": "Johnston",
 						"creatorType": "author"
 					}
 				],
-				"date": "2011",
-				"ISBN": "9786054336692",
-				"abstractNote": "83 p. ;",
-				"callNumber": "PK6482 .T874 2011",
+				"date": "1970",
+				"abstractNote": "xiii, 281 p. illus. (part col.), maps.",
+				"callNumber": "QH105.C2 J646 1970",
 				"language": "eng",
 				"libraryCatalog": "NYPL Research Catalog",
-				"numPages": "83",
-				"place": "Konya",
-				"publisher": "NKM",
-				"shortTitle": "Rumi and Christ",
+				"numPages": "281",
+				"place": "Boston",
+				"publisher": "Houghton-Mifflin",
 				"attachments": [],
 				"tags": [
 					{
-						"tag": "Jalāl al-Dīn Rūmī, Maulana, 1207-1273 -- Political and social views."
-					},
-					{
-						"tag": "Jesus Christ."
+						"tag": "Natural history -- Sierra Nevada (Calif. and Nev.)"
 					}
 				],
 				"notes": [],
 				"seeAlso": []
 			}
 		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.nypl.org/research/research-catalog/bib/pb7648250",
-		"items": [
-			{
-				"itemType": "book",
-				"title": "ICSL godišnjak međunarodnog susreta bibliotekara slavista u Sarajevu = ICSL yearbook of International Convention of Slavicist Librarians' in Sarajevo",
-				"creators": [
-					{
-						"lastName": "International Convention of Slavicist Librarians",
-						"creatorType": "author",
-						"fieldMode": 1
-					}
-				],
-				"date": "2005",
-				"abstractNote": "v. ;",
-				"callNumber": "Z672.5 .I5628 2011 (vol-. 6/7)",
-				"language": "bos",
-				"libraryCatalog": "NYPL Research Catalog",
-				"place": "Sarajevo",
-				"publisher": "IK \"MAGISTRAT\"",
-				"attachments": [],
-				"tags": [
-					{
-						"tag": "Library science -- Congresses."
-					}
-				],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.nypl.org/research/research-catalog/bib/pb4847643",
-		"items": [
-			{
-				"itemType": "book",
-				"title": "Thomas' calculus: early transcendentals",
-				"creators": [],
-				"date": "2006",
-				"ISBN": "9780536273901",
-				"abstractNote": "2 v. : ill. ;",
-				"callNumber": "QA303.2 .T48 2006 vol.2; QA303.2 .T48 2006 vol.1",
-				"language": "eng",
-				"libraryCatalog": "NYPL Research Catalog",
-				"numberOfVolumes": "2",
-				"place": "Boston, MA",
-				"publisher": "Pearson Custom Publishing",
-				"shortTitle": "Thomas' calculus",
-				"attachments": [],
-				"tags": [
-					{
-						"tag": "Calculus."
-					}
-				],
-				"notes": [],
-				"seeAlso": []
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.nypl.org/research/research-catalog/search?q=sierra%20nevada",
-		"items": "multiple"
 	}
 ]
 /** END TEST CASES **/
