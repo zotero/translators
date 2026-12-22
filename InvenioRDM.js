@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-05-19 15:16:47"
+	"lastUpdated": "2026-12-22 17:52:29"
 }
 
 /*
@@ -37,18 +37,18 @@
 
 /*
 For repositories based on InvenioRDM. Currently supported:
+- Aperta (National Academic Network and Information Center, Turkey)
 - Zenodo (including the sandbox platform) as of October 2023
 - Caltech Data (California Institute of Technology, USA)
 - FDAT Research Data Repository (University of Tübingen, USA)
 - TU Graz Repository (Graz University of Technology, Austria)
 - TU Wien Research Data (Vienna Technical University, Austria)
 - UltraViolet (NYU, USA)
+- INFN Open Access Repository (National Institute for Nuclear Physics, Italy)
 
 Also supports some repositories based on Zenodo's pre-October 2023 Invenio code base:
-- Aperta (National Academic Network and Information Center, Turkey)
 - Center for Sustainable Research Data Management, Universität Hamburg (Hamburg, Germany)
 - EIC-Zenodo (Brookhaven National Laboratory, USA)
-- INFN Open Access Repository (National Institute for Nuclear Physics, Italy)
 - RODARE (Helmholtz-Zentrum Dresden-Rossendorf, Germany)
 
 
@@ -56,7 +56,7 @@ Also supports some repositories based on Zenodo's pre-October 2023 Invenio code 
 
 // Only the pre-RDM is really necessary
 //const invenioRdmRepositories = ['zenodo.org', 'sandbox.zenodo.org', 'data.caltech.edu', 'repository.tugraz.at', 'researchdata.tuwien.at', 'ultraviolet.library.nyu.edu', 'adc.ei-basel.hasdai.org', 'fdat.uni-tuebingen.de'];
-const invenioPreRdmRepositories = ['www.fdr.uni-hamburg.de', 'rodare.hzdr.de', 'aperta.ulakbim.gov.tr', 'www.openaccessrepository.it', 'eic-zenodo.sdcc.bnl.gov'];
+const invenioPreRdmRepositories = ['www.fdr.uni-hamburg.de', 'rodare.hzdr.de', 'eic-zenodo.sdcc.bnl.gov'];
 
 
 function detectWeb(doc, _url) {
@@ -66,10 +66,10 @@ function detectWeb(doc, _url) {
 			collections = ZU.xpath(doc, '//span[@class="pull-right"]/span[contains(@class, "label-default")]');
 		}
 		else {
-			collections = doc.querySelectorAll('span[aria-label="Resource type"]');
+			collections = doc.querySelectorAll('[aria-label="Resource type"]');
 			if (collections.length == 0) {
 				// A common variant for other InvenioRDM repositories
-				collections = doc.querySelectorAll('span[title="Resource type"]');
+				collections = doc.querySelectorAll('[title="Resource type"]');
 			}
 		}
 
@@ -80,6 +80,7 @@ function detectWeb(doc, _url) {
 				case "software":
 					return "computerProgram";
 				case "video/audio":
+				case "video":
 					return "videoRecording";//or audioRecording?
 				case "figure":
 				case "drawing":
@@ -119,6 +120,11 @@ function detectWeb(doc, _url) {
 	}
 	else if (getSearchResults(doc, true)) {
 		return "multiple";
+	}
+
+	let searchContainer = doc.querySelector('[data-invenio-search-config]');
+	if (searchContainer) {
+		Z.monitorDOMChanges(searchContainer);
 	}
 	return false;
 }
@@ -737,8 +743,8 @@ var testCases = [
 				"url": "https://data.caltech.edu/records/kas2z-0fe41",
 				"attachments": [
 					{
-						"title": "Snapshot",
-						"mimeType": "text/html"
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
 					}
 				],
 				"tags": [],
@@ -1104,23 +1110,21 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://www.openaccessrepository.it/record/143495",
+		"url": "https://www.openaccessrepository.it/records/143495",
 		"items": [
 			{
 				"itemType": "presentation",
 				"title": "Touch Option Model",
 				"creators": [
 					{
-						"firstName": "Tim",
-						"lastName": "Xiao",
+						"lastName": "Tim",
+						"firstName": "Xiao",
 						"creatorType": "presenter"
 					}
 				],
 				"date": "2023-12-03",
 				"abstractNote": "The valuation model of a touch option attempt to price Exotics with volatility smile surface. The idea behind Skew Touch is to build a hedging portfolio made of smile contracts (Call/Put or Risk Reversal /Butterfly) which, under volatility flatness assumption (ATM), matches Black-Scholes Vega and its derivatives with respect to FX spot and volatility, Vanna and Volga, of the target Touch Option.",
-				"extra": "DOI: 10.15161/oar.it/143495",
-				"language": "eng",
-				"url": "https://www.openaccessrepository.it/record/143495",
+				"url": "https://www.openaccessrepository.it/records/143495",
 				"attachments": [
 					{
 						"title": "Full Text PDF",
@@ -1129,14 +1133,16 @@ var testCases = [
 				],
 				"tags": [
 					{
-						"tag": "touch option, barrier option, option valuation model"
-					}
-				],
-				"notes": [
+						"tag": "barrier option"
+					},
 					{
-						"note": "https://www.kaggle.com/datasets/davidlee118856/convertible-bond-empirical-study/data"
+						"tag": "option valuation model"
+					},
+					{
+						"tag": "touch option"
 					}
 				],
+				"notes": [],
 				"seeAlso": []
 			}
 		]
@@ -1181,7 +1187,7 @@ var testCases = [
 	},
 	{
 		"type": "web",
-		"url": "https://aperta.ulakbim.gov.tr/record/252039",
+		"url": "https://aperta.ulakbim.gov.tr/records/252039",
 		"items": [
 			{
 				"itemType": "dataset",
@@ -1189,12 +1195,12 @@ var testCases = [
 				"creators": [
 					{
 						"lastName": "GÜLOĞLU",
-						"firstName": " BÜLENT",
+						"firstName": "BÜLENT",
 						"creatorType": "author"
 					},
 					{
 						"lastName": "DOĞAN",
-						"firstName": " OSMAN",
+						"firstName": "OSMAN",
 						"creatorType": "author"
 					},
 					{
@@ -1205,9 +1211,10 @@ var testCases = [
 				],
 				"date": "2022-10-30",
 				"DOI": "10.48623/aperta.252038",
-				"abstractNote": "Bu çalışmada gözlenemeyen sabit bireysel ve zaman etkilerinin bulunduğu mekânsal panel veri modelinde sabit varyanslılığı sınamak amacıyla düzeltilmiş skor fonksiyonlarına dayalı test istatistikleri geliştirilmektedir. Maksimum olabilirlik benzeri yaklaşımı çerçevesinde, skor fonksiyonlarının asimtotik varyanslarını tahmin etmek için martingal farkın dış çarpımı yöntemi kullanılmaktadır. Daha sonra bu varyans tahminleri ve düzeltilmiş skor fonksiyonları kullanılarak, sabit varyanslılığı test etmek için hesaplanması kolay ve güçlü test istatistikleri türetilmektedir. Önerilen test istatistikleri aşağıdaki özelliklere sahip olacaklardır: ·        Geliştirilen testler mekânsal panel modellerindeki hata terimlerinin normal dağılmamasına karşı güçlüdürüler. ·        Önerilen testler yerel parametrik model kurma hatasına güçlü olacak biçimde türetilmişlerdir. ·        Testlerin hesaplanması görece basit olup zaman alıcı sayısal optimizasyon gibi ileri düzey tekniklerin kullanılmasını gerektirmemektedir. Testler sabit bireysel ve zaman etkilerinin olduğu iki yönlü panel veri modelinden grup-içi tahminci kullanılarak elde edilebilmektedir.   Dolayısıyla statik mekânsal panel veri modeli çerçevesinde, önerilen test istatistiği bağımlı değişkendeki ve/veya hata teriminde mekânsal bağımlılığın varlığını gerektirmemektedir. Benzer biçimde dinamik panel veri modeli çerçevesinde geliştirilen test istatistiği i) bağımlı değişkenin mekânsal bağımlılığıyla, ii) bağımlı değişkenin zaman gecikmesiyle, iii) bağımlı değişkenin mekânsal-zaman gecikmesiyle, iv) hata teriminin mekânsal gecikmesiyle ilgili parametrelerin tahminini gerektirmemektedir. Proje çerçevesinde Monte Carlo Simülasyonları yardımıyla test istatistiklerinin sonlu (küçük) örneklem boyut ve güç analizleri yapılmıştır. Ayrıca, yatay kesit ve zaman boyut uzunluğunun, normallik varsayımının ihalalinin, mekânsal ağırlık matrislerinin yapısının, anakitle parametre değerlerindeki değişikliklerin test istaistiklerinin performansları üzerine etkileri de incelenmiştir. Gerçek veriler kullanılarak üç tane ampirik uygulama yapılarak test istatistiklerinin kullanılımı gösterilmiştir. Nihayet MATLAB kodu yazılarak test istatistiklerinin kolay biçimde hesaplanması sağlanmıştır.",
+				"abstractNote": "Bu çalışmada gözlenemeyen sabit bireysel ve zaman etkilerinin bulunduğu mekânsal panel veri modelinde sabit varyanslılığı sınamak amacıyla düzeltilmiş skor fonksiyonlarına dayalı test istatistikleri geliştirilmektedir. Maksimum olabilirlik benzeri yaklaşımı çerçevesinde, skor fonksiyonlarının asimtotik varyanslarını tahmin etmek için martingal farkın dış çarpımı yöntemi kullanılmaktadır. Daha sonra bu varyans tahminleri ve düzeltilmiş skor fonksiyonları kullanılarak, sabit varyanslılığı test etmek için hesaplanması kolay ve güçlü test istatistikleri türetilmektedir. Önerilen test istatistikleri aşağıdaki özelliklere sahip olacaklardır:\n\n\n·        Geliştirilen testler mekânsal panel modellerindeki hata terimlerinin normal dağılmamasına karşı güçlüdürüler.\n\n\n·        Önerilen testler yerel parametrik model kurma hatasına güçlü olacak biçimde türetilmişlerdir.\n\n\n·        Testlerin hesaplanması görece basit olup zaman alıcı sayısal optimizasyon gibi ileri düzey tekniklerin kullanılmasını gerektirmemektedir. Testler sabit bireysel ve zaman etkilerinin olduğu iki yönlü panel veri modelinden grup-içi tahminci kullanılarak elde edilebilmektedir.\n\n\n  Dolayısıyla statik mekânsal panel veri modeli çerçevesinde, önerilen test istatistiği bağımlı değişkendeki ve/veya hata teriminde mekânsal bağımlılığın varlığını gerektirmemektedir. Benzer biçimde dinamik panel veri modeli çerçevesinde geliştirilen test istatistiği i) bağımlı değişkenin mekânsal bağımlılığıyla, ii) bağımlı değişkenin zaman gecikmesiyle, iii) bağımlı değişkenin mekânsal-zaman gecikmesiyle, iv) hata teriminin mekânsal gecikmesiyle ilgili parametrelerin tahminini gerektirmemektedir. Proje çerçevesinde Monte Carlo Simülasyonları yardımıyla test istatistiklerinin sonlu (küçük) örneklem boyut ve güç analizleri yapılmıştır. Ayrıca, yatay kesit ve zaman boyut uzunluğunun, normallik varsayımının ihalalinin, mekânsal ağırlık matrislerinin yapısının, anakitle parametre değerlerindeki değişikliklerin test istaistiklerinin performansları üzerine etkileri de incelenmiştir. Gerçek veriler kullanılarak üç tane ampirik uygulama yapılarak test istatistiklerinin kullanılımı gösterilmiştir. Nihayet MATLAB kodu yazılarak test istatistiklerinin kolay biçimde hesaplanması sağlanmıştır.",
 				"libraryCatalog": "InvenioRDM",
-				"url": "https://aperta.ulakbim.gov.tr/record/252039",
+				"repository": "Aperta - Türkiye Açık Arşivi",
+				"url": "https://aperta.ulakbim.gov.tr/records/252039",
 				"attachments": [
 					{
 						"title": "Snapshot",
