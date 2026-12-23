@@ -12,7 +12,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2026-12-09 14:49:22"
+	"lastUpdated": "2026-12-12 15:13:53"
 }
 
 /*
@@ -115,6 +115,13 @@ var exportedFields = [
 	"creators/scriptwriter",
 	"creators/wordsBy",
 	"creators/guest",
+	"creators/host",
+	"creators/narrator",
+	"creators/chair",
+	"creators/organizer",
+	"creators/executiveProducer",
+	"creators/seriesCreator",
+	"creators/originalCreator",
 	// Other fields
 	"number",
 	"edition",
@@ -135,7 +142,7 @@ var exportedFields = [
 	"legalStatus",
 	"priorityNumbers",
 	"programmingLanguage",
-	"version",
+	"versionNumber",
 	"system",
 	"code",
 	"codeNumber",
@@ -143,7 +150,16 @@ var exportedFields = [
 	"session",
 	"committee",
 	"history",
-	"legislativeBody"
+	"legislativeBody",
+	"authority",
+	"eventPlace",
+	"originalDate",
+	"originalPublisher",
+	"originalPlace",
+	"partNumber",
+	"partTitle",
+	"status",
+	"citationKey"
 ];
 
 // Creators that should map to base type
@@ -158,7 +174,8 @@ var creatorBaseTypes = {
 	performer: 'author',
 	presenter: 'author',
 	podcaster: 'author',
-	programmer: 'author'
+	programmer: 'author',
+	creator: 'author'
 };
 
 var exportNotes;
