@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-05-04 01:00:37"
+	"lastUpdated": "2026-12-26 03:10:46"
 }
 
 /*
@@ -43,7 +43,11 @@ function detectWeb(doc, url) {
 	if (url.includes("/_search") && getSearchResults(doc, true)) {
 		return "multiple";
 	}
-	return preprintType;
+	// semanticsArchive pages use <center>
+	if (doc.querySelector(".heading h1, center")) {
+		return preprintType;
+	}
+	return false;
 }
 
 function getSearchResults(doc, checkOnly) {
@@ -87,12 +91,12 @@ function scrape(doc, url) {
 	}
 
 	// Collect information.
-	var idBlock = doc.querySelector("center");
-	var title = text(idBlock, "a[href*='.pdf']");
-	var authors = idBlock.querySelectorAll("a[href*='_k=']");
-	// These are unpleasant but they're the best we have.
-	var date = idBlock.lastChild.textContent;
-	var abstract = idBlock.nextElementSibling.nextSibling.textContent;
+	var heading = doc.querySelector(".heading");
+	var title = ZU.trimInternal(text(heading, "h1"));
+	var authors = heading.querySelectorAll("a[href*='/_person/']");
+	// The date is a bare text node at the end of the heading
+	var date = heading.lastChild.textContent;
+	var abstract = text(doc, ".abstract");
 
 	var tableRows = doc.querySelectorAll("tbody tr");
 	for (let row of tableRows) {
@@ -100,8 +104,10 @@ function scrape(doc, url) {
 		if (!left || !right) continue;
 		let fieldName = left.innerText.toLowerCase();
 		if (fieldName.includes("format")) {
-			let pdfUrl = right.querySelector("a[href*='.pdf']").href;
-			newItem.attachments.push({ url: pdfUrl, title: "LingBuzz Full Text PDF", mimeType: "application/pdf" });
+			let pdfLink = right.querySelector("a[href*='.pdf']");
+			if (pdfLink) {
+				newItem.attachments.push({ url: pdfLink.href, title: "LingBuzz Full Text PDF", mimeType: "application/pdf" });
+			}
 		}
 		else if (fieldName.includes("keywords")) {
 			newItem.tags.push(...right.innerText.split(/[;,] /));
@@ -326,7 +332,7 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
-				"date": "2022-04",
+				"date": "2022-05",
 				"abstractNote": "Campos (1986) argues that object drop in Spanish exhibits island effects. This claim has remained unchallenged up to date and is largely assumed in the literature. In this squib, I show that this characterization is not empirically correct: given a proper discourse context, null objects can easily appear within a syntactic island in Spanish. This observation constitutes a non-trivial problem for object drop analyses based on movement.",
 				"extra": "LingBuzz Published In: To appear in Journal of Linguistics",
 				"libraryCatalog": "LingBuzz",
