@@ -1,15 +1,15 @@
 {
 	"translatorID": "bc2ec385-e60a-4899-96ae-d4f0d6574ad7",
 	"label": "Juris",
-	"creator": "Reto Mantz",
-	"target": "^https?://(www\\.|testsystem\\.)?juris\\.de/",
+	"creator": "Reto Mantz, Lukas Collier",
+	"target": "^https?://(?:[^/]*[^a-z0-9])?juris[^/]*\\.(?:de|net)(?::\\d+)?/r3(?:[/?#]|$)",
 	"minVersion": "3.0",
 	"maxVersion": "",
 	"priority": 100,
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2018-08-27 10:42:50"
+	"lastUpdated": "2026-12-21 22:39:47"
 }
 
 /*
@@ -68,7 +68,8 @@ function initData(doc) {
 		label = label.substr(0, label.length - 1); // chop off ':', but .replace(/:$/, '') may be more reliable
 		var value = nodes[i].nextElementSibling;
 		if (label && value) {
-			scrapeData[label] = ZU.trimInternal(value.textContent);
+			// drop zero-width spaces Juris inserts at line-break opportunities
+			scrapeData[label] = ZU.trimInternal(value.textContent.replace(/[\u200B-\u200D\uFEFF]/g, ''));
 		}
 	}
 	if (scrapeData.Norm) {
@@ -76,8 +77,173 @@ function initData(doc) {
 	}
 }
 	
+// e.g. "juris - § 266 Funktionen der Verfassung | Handbuch | ..." for PDF-only documents
+function titleFromPageTitle(doc) {
+	var match = (doc.title || '').match(/^juris\s*-\s*([^|]+)/);
+	return match ? ZU.trimInternal(match[1]) : null;
+}
+
+function yearFrom(text) {
+	var match = (text || '').match(/\b(\d{4})\b/);
+	return match ? match[1] : null;
+}
+
+// e.g. "6. Auflage 2026" -> "6", "Saarbrücken, 11. Auflage 2026" -> "11"
+function editionNumber(text) {
+	if (!text) return null;
+	// do not read a date as an edition number
+	if (/^\s*\d{1,2}\.\d{1,2}\.\d{4}\s*$/.test(text)) return null;
+	var match = text.match(/(?:^|,\s*)(\d+)\s*\./);
+	if (match) return match[1];
+	// e.g. Staudinger "Neubearbeitung 2026"
+	match = text.match(/Neubearbeitung\s+(\d{4})/i);
+	if (match) return 'Neubearb. ' + match[1];
+	match = text.match(/^\s*(\d+)\s*$/);
+	return match ? match[1] : null;
+}
+
+function getCoins(doc) {
+	var coins = ZU.xpathText(doc, '//span[@class="Z3988"]/@title');
+	if (!coins) return null;
+	var data = {};
+	coins.split('&').forEach(function (pair) {
+		var index = pair.indexOf('=');
+		if (index === -1) return;
+		var key, value;
+		try {
+			key = decodeURIComponent(pair.slice(0, index));
+			// COinS uses application/x-www-form-urlencoded values
+			value = decodeURIComponent(pair.slice(index + 1).replace(/\+/g, ' '));
+		}
+		catch (e) {
+			key = pair.slice(0, index);
+			value = pair.slice(index + 1).replace(/\+/g, ' ');
+		}
+		data[key] = value;
+	});
+	return data;
+}
+
+function isTitlePage(doc) {
+	return /^(Titel|Titelseite)$/i.test(titleFromPageTitle(doc) || '');
+}
+
+function getTitlePageLines(doc) {
+	var container = ZU.xpath(doc, '//div[contains(@class, "docLayoutText")]')[0];
+	if (!container) return [];
+	return ZU.xpath(container, './/p | .//h3 | .//h4 | .//h5')
+		.map(function (node) {
+			return ZU.trimInternal(node.textContent);
+		})
+		.filter(function (text) {
+			return text && !/^(Titel|Titelseite)$/i.test(text);
+		});
+}
+
+// e.g. "RA und FA für Bau- und Architektenrecht" -> "", "RA Dr. Klaus Müller" -> "Dr. Klaus Müller"
+function stripRolePrefix(text) {
+	var roleRe = /^(?:RA|RAin|RA'in|FA|FAin|Fachanwalt|Fachanwältin|Rechtsanwalt|Rechtsanwältin|Notar|Notarin|Syndikus|Syndika|Justiziar|Justiziarin|StB|Steuerberater|WP|Wirtschaftsprüfer|Richter|Richterin|Vorsitzender|Vorsitzende|Vors|VorsRi\w+|RiOLG|RiBGH|RiAG|RiLG|RiVG|RiFG|RiSG|RiArbG|RiVGH|RiOVG|a\.D|i\.R|ehem)\b\.?\s+/i;
+	var stripped = ZU.trimInternal(text || '');
+	while (roleRe.test(stripped)) {
+		stripped = ZU.trimInternal(stripped.replace(roleRe, ''));
+	}
+	if (!stripped || /^(und|für|am|im|des)\b/i.test(stripped)
+		|| /^(?:a\.D|i\.R|ehem|Vors|VorsRi\w+|RiOLG|RiBGH|RiAG|RiLG|RiVG|RiFG|RiSG|RiArbG|RiVGH|RiOVG)\.?$/i.test(stripped)) {
+		return '';
+	}
+	return stripped;
+}
+
+var TITLE_TOKENS = /^(?:Prof|apl|Hon\.-Prof|Univ\.-Prof|Dr|em|h\.c|mult|iur|jur|utr|rer|pol|nat|med|dent|phil|Diplom-\w+|Dipl\.-.+|Univ|Mag|MMag|LL\.M|M\.C\.J|M\.A|B\.A|M\.Sc|B\.Sc|Ass|stud|cand|Rechtsreferendar(?:in)?|Referendar(?:in)?|Notarassessor|RA|RAin|StB|WP\/StB|\([^)]*\))\.?$/i;
+
+function stripTitles(text) {
+	var tokens = ZU.trimInternal(text).split(' ');
+	while (tokens.length && TITLE_TOKENS.test(tokens[0])) {
+		tokens.shift();
+	}
+	return tokens.join(' ');
+}
+
+// e.g. "Prof. em. Dr. Barbara Grunewald" -> "Barbara Grunewald"
+function parseNameList(text) {
+	return (text || '')
+		.split(/\s*(?=\bProf\.)|,/)
+		.map(function (part) {
+			return stripTitles(part)
+				.replace(/\s+M\.C\.J\..*$/, '')
+				.replace(/\s+\([^)]*\)\s*$/, '');
+		})
+		.filter(Boolean);
+}
+
+function copyLookupFields(from, to) {
+	['title', 'date', 'publisher', 'place', 'series', 'seriesNumber', 'volume', 'numberOfVolumes', 'numPages', 'language'].forEach(function (field) {
+		if (from[field]) {
+			to[field] = from[field];
+		}
+	});
+	var edition = editionNumber(from.edition);
+	if (edition) {
+		// keep the edition numeric, also after the ISBN lookup
+		to.edition = edition;
+	}
+	if (from.ISBN) {
+		// keep the ISBN used for the lookup as well
+		var isbns = ((to.ISBN || '') + ' ' + from.ISBN).split(/\s+/).map(function (isbn) {
+			return ZU.cleanISBN(isbn);
+		});
+		to.ISBN = isbns.filter(function (isbn, index) {
+			return isbn && isbns.indexOf(isbn) === index;
+		}).join(' ');
+	}
+	if (!to.creators.length && from.creators && from.creators.length) {
+		to.creators = from.creators;
+	}
+}
+
+// Looks up the book metadata by ISBN (e.g. K10plus) and completes the item afterwards
+function lookupBook(item, callback) {
+	var finished = false;
+	var queriedISBN = item.ISBN;
+	function finish() {
+		if (finished) return;
+		finished = true;
+		// the ISBN used for the lookup must always end up in the item
+		if (!item.ISBN) {
+			item.ISBN = queriedISBN;
+		}
+		callback();
+	}
+	
+	var search = Zotero.loadTranslator("search");
+	search.setHandler("translators", function (obj, translators) {
+		search.setTranslator(translators);
+		search.setHandler("itemDone", function (obj, lookupItem) {
+			copyLookupFields(lookupItem, item);
+		});
+		search.setHandler("done", finish);
+		search.setHandler("error", function (error) {
+			Z.debug("ISBN lookup failed: " + error);
+			finish();
+		});
+		search.translate();
+	});
+	search.setHandler("error", function (error) {
+		Z.debug("ISBN lookup failed: " + error);
+		finish();
+	});
+	search.setHandler("done", finish);
+	search.setSearch({ ISBN: item.ISBN });
+	search.getTranslators();
+}
+
 function detectWeb(doc, _url) {
 	initData(doc);		// gather data
+	
+	if (isTitlePage(doc)) {
+		// title pages describe the whole work
+		return 'book';
+	}
 	
 	var type = scrapeData.Beitragstyp || scrapeData.Dokumenttyp;
 	if (type) {
@@ -120,34 +286,58 @@ function addNote(originalNote, newNote) {
 
 function scrape(doc, url, itemType) {
 	var item = new Zotero.Item(itemType);
+	var coins = getCoins(doc) || {};
 	
 	// scrape authors
 	var myAuthorsString = scrapeData.Autor;
 	// example: "Michael Fricke, Martin Gerecke"
 	if (myAuthorsString) {
-		var myAuthors = ZU.trimInternal(myAuthorsString).split(",");
-		for (var index = 0; index < myAuthors.length; ++index) {
-			var author = ZU.trimInternal(myAuthors[index]);
-			item.creators.push(ZU.cleanAuthor(author, 'author', false));
-		}
+		myAuthorsString.split(',').forEach(function (part) {
+			part = stripRolePrefix(part);
+			if (!part || /^ohne Autor$/i.test(part)) return;
+			parseNameList(part).forEach(function (name) {
+				item.creators.push(ZU.cleanAuthor(name, 'author', false));
+			});
+		});
 	}
 	
 	var editorString = scrapeData.Herausgeber || scrapeData.Gesamtherausgeber;
 	if (editorString) {
-		var editors = ZU.trimInternal(editorString).split("/");
-		for (let i = 0; i < editors.length; i++) {
-			item.creators.push(ZU.cleanAuthor(editors[i], 'editor', false));
-		}
+		editorString.split('/').forEach(function (part) {
+			// drop role suffixes such as ", RA BGH"
+			part = stripRolePrefix(ZU.trimInternal(part).split(',')[0]);
+			if (!part) return;
+			parseNameList(part).forEach(function (name) {
+				item.creators.push(ZU.cleanAuthor(name, 'editor', false));
+			});
+		});
 	}
 	
 	// scrape title
 	item.title = ZU.xpathText(doc, "//div[@class='docLayoutTitel']/h3")
+		|| ZU.xpathText(doc, "//div[contains(@class, 'docLayoutTitel')]//h3")
 		|| ZU.xpathText(doc, "//div[contains(@class, 'docLayoutTitel')]//strong")
 		|| ZU.xpathText(doc, "//div[contains(@class, 'docLayoutTitel')]")
+		// commentaries, handbooks and textbooks have no docLayoutTitel
+		|| ZU.xpathText(doc, "//div[contains(@class, 'para-t')]")
+		|| ZU.xpathText(doc, "(//div[contains(@class, 'docLayoutText')]//h3[not(contains(@class, 'unsichtbar'))]"
+			+ " | //div[contains(@class, 'docLayoutText')]//h4[not(contains(@class, 'unsichtbar'))])[1]")
+		|| titleFromPageTitle(doc)
 		|| ZU.xpathText(doc, "//div[contains(@class, 'docbar__title')]");
 	
-	item.date = scrapeData.Erscheinungsjahr || scrapeData.Stand;
-	item.edition = scrapeData.Ausgabe || scrapeData.Auflage;
+	// commentaries and handbooks only have Werkstand/Werksstand or Dokumentstand
+	item.date = ZU.strToISO(scrapeData.Erscheinungsjahr || '')
+		|| ZU.strToISO(scrapeData.Erscheinungsdatum || '')
+		|| ZU.strToISO(scrapeData.Stand || '')
+		|| yearFrom(scrapeData.Werkstand)
+		|| yearFrom(scrapeData.Werksstand)
+		|| yearFrom(scrapeData.Dokumentstand)
+		|| yearFrom(scrapeData.Auflage);
+	var edition = scrapeData.Ausgabe || scrapeData.Auflage || scrapeData.Werkstand || scrapeData.Werksstand;
+	var editionNum = editionNumber(edition);
+	if (editionNum) {
+		item.edition = editionNum;
+	}
 	var isbn = scrapeData.Bestellnummer;
 	if (isbn) {
 		item.ISBN = isbn.replace('ISBN', '').trim();
@@ -162,6 +352,16 @@ function scrape(doc, url, itemType) {
 		}
 		else {
 			item.publisher = pub;
+		}
+	}
+	// commentaries and handbook entries only carry the publisher in the COinS metadata
+	if ((itemType === 'encyclopediaArticle' || itemType === 'bookSection') && coins['rft.pub']) {
+		var coinPub = coins['rft.pub'].split(',').map(ZU.trimInternal);
+		if (!item.publisher) {
+			item.publisher = coinPub[0];
+		}
+		if (!item.place && coinPub.length > 1) {
+			item.place = coinPub.slice(1).join(', ');
 		}
 	}
 	
@@ -182,30 +382,42 @@ function scrape(doc, url, itemType) {
 	}
 	
 	item.publicationTitle = ZU.xpathText(doc, '(//table//img[contains(@alt,"Abkürzung Fundstelle")]/@title)[1]')
-		|| scrapeData.Werk;
+		|| coins['rft.jtitle'] || coins['rft.title'] || scrapeData.Werk;
 	// scrape src
 	// example 1: "AfP 2014, 293-299"
 	// example 2: "ZStW 125, 259-298 (2013)"
 	var mySrcString = scrapeData.Fundstelle;
+	var matchSrc;
 
 	if (mySrcString) {
+		// e.g. "jurisPR-BGHZivilR 2/2022 Anm. 5"
+		var matchAnm = mySrcString.match(/^(.+?)\s+(\d+)\/(\d{4})\s+Anm\.\s*(\d+)$/);
+		if (matchAnm) {
+			item.journalAbbreviation = ZU.trimInternal(matchAnm[1]);
+			item.issue = matchAnm[2] + '/' + matchAnm[3];
+			item.pages = 'Anm. ' + matchAnm[4];
+			if (!item.date) {
+				item.date = matchAnm[3];
+			}
+		}
 		// match example 1
-		var matchSrc = mySrcString.match(/^([^,]+)\s(\d{4})\s*,\s*(\d+(?:-\d+)?)\s*$/);
-		if (matchSrc) {
+		else if ((matchSrc = mySrcString.match(/^([^,]+)\s(\d{4})\s*,\s*(\d+(?:-\d+)?)\s*$/))) {
 			item.journalAbbreviation = ZU.trimInternal(matchSrc[1]);
 			item.date = matchSrc[2];
 			item.pages = matchSrc[3];
 		}
 		// match example 2
-		else {
-			matchSrc = mySrcString.match(/^([^,]+)\s(\d+)\s*,\s*(\d+(?:-\d+)?)\s*\((\d{4})\)\s*$/);
-			if (matchSrc) {
-				item.journalAbbreviation = ZU.trimInternal(matchSrc[1]);
-				item.issue = matchSrc[2];
-				item.pages = matchSrc[3];
-				item.date = matchSrc[4];
-			}
+		else if ((matchSrc = mySrcString.match(/^([^,]+)\s(\d+)\s*,\s*(\d+(?:-\d+)?)\s*\((\d{4})\)\s*$/))) {
+			item.journalAbbreviation = ZU.trimInternal(matchSrc[1]);
+			item.issue = matchSrc[2];
+			item.pages = matchSrc[3];
+			item.date = matchSrc[4];
 		}
+	}
+	
+	// e.g. an annotation in jurisPR: keep the annotated decision
+	if (scrapeData['Anmerkung zu']) {
+		item.extra = (item.extra ? item.extra + '\n' : '') + 'Anmerkung zu: ' + scrapeData['Anmerkung zu'];
 	}
 	
 	finalize(doc, url, item);
@@ -241,19 +453,16 @@ function finalize(doc, url, item) {
 	//	document: doc
 	// }];
 	
-	var perma = ZU.xpathText(doc, '//span[contains(@class, "docLayoutPermalinkItemLink")]');
-	if (perma) {
-		item.attachments.push({
-			title: "Juris Permalink",
-			url: perma,
-			snapshot: false
-		});
-	}
+	// stable document link, e.g. https://www.juris.de/perma?d=NJRE001662341
+	var perma = ZU.trimInternal(ZU.xpathText(doc, '//div[@id="juris-document-permalink"]/@data-href')
+		|| ZU.xpathText(doc, '//span[contains(@class, "docLayoutPermalinkItemLink")]') || '');
+	item.url = perma || url;
 	
-	var pdfLink = ZU.xpathText(doc, '//a[contains(@class, "button--pdf")]/@href');
+	var pdfLink = ZU.xpathText(doc, '//div[@id="juris-document-pdf"]/@data-href')
+		|| ZU.xpathText(doc, '//a[contains(@class, "button--pdf")]/@href');
 	if (pdfLink) {
 		item.attachments.push({
-			title: "Fulltext PDF",
+			title: "Full Text PDF",
 			url: pdfLink,
 			mimeType: "application/pdf"
 		});
@@ -290,6 +499,23 @@ function scrapeCase(doc, url) {
 	// docketNumber
 	item.docketNumber = scrapeData.Aktenzeichen;
 	
+	// reporter citation, e.g. "WM 2023, 1839-1843"
+	var fundstelle = scrapeData.Fundstelle;
+	var fundstelleMatch = fundstelle && fundstelle.match(/^(.+?)\s+(\d+)\s*,\s*(\d+)/);
+	if (fundstelleMatch) {
+		item.reporter = ZU.trimInternal(fundstelleMatch[1]);
+		item.reporterVolume = fundstelleMatch[2];
+		item.firstPage = fundstelleMatch[3];
+	}
+	
+	// ECLI from the documentHeader table, e.g. "ECLI:DE:LGSTUTT:2026:1218.7O45.26.00"
+	if (scrapeData.ECLI) {
+		var ecliMatch = scrapeData.ECLI.match(/ECLI:\s*[A-Za-z]{2}:[^:\s]{1,7}:\d{4}:[^:\s]{1,25}/i);
+		if (ecliMatch) {
+			item.extra += '\n' + ecliMatch[0].replace(/\s+/g, '');
+		}
+	}
+	
 	// type of decision. Save this in item.extra according to citeproc-js
 	var decisionType = scrapeData.Dokumenttyp;
 	if (/(Beschluss)|Beschl\./i.test(decisionType)) {
@@ -297,6 +523,23 @@ function scrapeCase(doc, url) {
 	}
 	else if (/(Urteil)|(Urt\.)/i.test(decisionType)) {
 		item.extra += "\ngenre: Urt.";
+	}
+	
+	// decisions prepared by juris itself have no printed source (Fundstelle);
+	// the collapsible "Fundstellen" box is present on every page, so check whether it holds anything
+	var fundstellenBox = ZU.xpath(doc, "//h3[normalize-space(.)='Fundstellen']");
+	var hasFundstellen = false;
+	if (fundstellenBox.length) {
+		var fundstellenText = ZU.trimInternal(fundstellenBox[0].parentNode.textContent)
+			.replace(/^Fundstellen\s*/i, '')
+			.replace(/weitere Fundstellen\s*\.{3}/i, '');
+		hasFundstellen = !!ZU.trimInternal(fundstellenText);
+	}
+	if (!scrapeData.Fundstelle && !hasFundstellen) {
+		item.extra += "\narchive: juris";
+	}
+	if (fundstelle && !fundstelleMatch) {
+		item.extra += "\nFundstelle: " + fundstelle;
 	}
 	
 	// name of decision (caseName) if availabe
@@ -314,9 +557,178 @@ function scrapeCase(doc, url) {
 }
 
 
+function scrapeBook(doc, url) {
+	var item = new Zotero.Item('book');
+	var coins = getCoins(doc) || {};
+	var lines = getTitlePageLines(doc);
+	var text = ZU.xpathText(doc, '//div[contains(@class, "docLayoutText")]') || '';
+	var werk = scrapeData.Werk || '';
+	
+	// jurisPK puts its title in separate blocks
+	var productTitle = ZU.xpathText(doc, '//div[contains(@class, "docLayoutText")]//div[contains(@class, "st_prodtitel")]');
+	var workTitle = ZU.xpathText(doc, '//div[contains(@class, "docLayoutText")]//div[contains(@class, "st_werktitel")]');
+	
+	var editionIndex = lines.findIndex(function (line) {
+		return /\bAuflage\b|\bNeubearbeitung\b/i.test(line);
+	});
+	var sectionIndex = lines.findIndex(function (line) {
+		return /^(herausgegeben von|Redaktor|Herausgeber)$/i.test(line);
+	});
+	
+	var title = '';
+	if (productTitle) {
+		title = ZU.trimInternal(productTitle + (workTitle ? ': ' + workTitle : ''));
+	}
+	if (!title) {
+		var end = lines.length;
+		if (editionIndex !== -1) end = editionIndex;
+		if (sectionIndex !== -1) end = Math.min(end, sectionIndex);
+		var vonIndex = lines.indexOf('von');
+		if (vonIndex !== -1) end = Math.min(end, vonIndex);
+		title = lines.slice(0, end).join(' ');
+	}
+	if (!title) {
+		title = coins['rft.btitle'] || coins['rft.title'] || werk;
+	}
+	item.title = title;
+	
+	// prefer the online edition (jurisPK), otherwise the first ISBN on the title page
+	var isbnMatch = text.match(/ISBN\s+online:\s*([\d-]{10,})/i) || text.match(/\b(97[89][\d-]{10,})\b/);
+	if (isbnMatch) {
+		item.ISBN = ZU.cleanISBN(isbnMatch[1]);
+	}
+	
+	var creators = [];
+	if (sectionIndex !== -1 && /^herausgegeben von$/i.test(lines[sectionIndex])) {
+		var namesEnd = editionIndex !== -1 ? editionIndex : lines.length;
+		for (var i = sectionIndex + 1; i < namesEnd; i++) {
+			parseNameList(stripRolePrefix(lines[i])).forEach(function (name) {
+				creators.push({ name: name, type: 'editor' });
+			});
+		}
+	}
+	var von = lines.indexOf('von');
+	if (von !== -1 && lines[von + 1]) {
+		parseNameList(stripRolePrefix(lines[von + 1])).forEach(function (name) {
+			creators.push({ name: name, type: 'author' });
+		});
+	}
+	var red = lines.findIndex(function (line) {
+		return /^Redaktor$/i.test(line);
+	});
+	if (red !== -1 && lines[red + 1]) {
+		parseNameList(stripRolePrefix(lines[red + 1])).forEach(function (name) {
+			creators.push({ name: name, type: 'editor' });
+		});
+	}
+	if (!creators.length) {
+		var labels = ZU.xpath(doc, '//div[contains(@class, "docLayoutText")]//div[contains(@class, "st_ueber")]');
+		for (var j = 0; j < labels.length; j++) {
+			if (/^(Gesamtherausgeber|Bandherausgeber):/i.test(labels[j].textContent)) {
+				var sibling = labels[j].nextElementSibling;
+				if (sibling) {
+					parseNameList(sibling.textContent).forEach(function (name) {
+						creators.push({ name: name, type: 'editor' });
+					});
+				}
+			}
+		}
+	}
+	if (!creators.length && werk) {
+		var werkMatch = werk.match(/^([^,/]+),\s*(.+)$/);
+		if (werkMatch) {
+			creators.push({ name: werkMatch[1], type: 'author' });
+		}
+	}
+	creators.forEach(function (creator) {
+		item.creators.push(ZU.cleanAuthor(creator.name, creator.type, false));
+	});
+	
+	if (editionIndex !== -1) {
+		var editionLine = lines[editionIndex];
+		var yearMatch = editionLine.match(/\b(\d{4})\b/);
+		if (!yearMatch && /^\d{4}$/.test(lines[editionIndex + 1] || '')) {
+			yearMatch = [lines[editionIndex + 1]];
+		}
+		if (yearMatch) {
+			item.date = yearMatch[0];
+		}
+		var editionNum = editionNumber(editionLine);
+		if (editionNum) {
+			item.edition = editionNum;
+		}
+	}
+	if (!item.date) {
+		item.date = yearFrom(coins['rft.date']) || yearFrom(coins['rft.edition'])
+			|| yearFrom(scrapeData.Werkstand) || yearFrom(scrapeData.Werksstand) || yearFrom(scrapeData.Auflage);
+	}
+	if (!item.edition && coins['rft.edition']) {
+		var coinEdition = editionNumber(coins['rft.edition']);
+		if (coinEdition) {
+			item.edition = coinEdition;
+		}
+	}
+	
+	if (coins['rft.pub']) {
+		// e.g. "C.F. Müller GmbH, Heidelberg"
+		var pub = coins['rft.pub'].split(',').map(ZU.trimInternal);
+		item.publisher = pub[0];
+		if (pub.length > 1) {
+			item.place = pub.slice(1).join(', ');
+		}
+	}
+	if (!item.place && coins['rft.place']) {
+		item.place = coins['rft.place'];
+	}
+	// e.g. "Verlag Dr. Otto Schmidt Köln KG"
+	var publisherLine = lines.find(function (line) {
+		return /\bVerlag\b/.test(line);
+	});
+	if (publisherLine) {
+		var pubParts = publisherLine.split(',').map(ZU.trimInternal);
+		if (pubParts.length > 1) {
+			if (!item.publisher) {
+				item.publisher = pubParts[0];
+			}
+			if (!item.place) {
+				item.place = pubParts[1];
+			}
+		}
+		else {
+			if (!item.place) {
+				var placeMatch = publisherLine.match(/([^\s,]+)\s+KG\s*$/);
+				if (placeMatch) {
+					item.place = placeMatch[1];
+				}
+			}
+			if (!item.publisher) {
+				item.publisher = ZU.trimInternal(publisherLine.replace(/\s+[^\s,]+\s+KG\s*$/, '').replace(/\s+KG\s*$/, ''));
+			}
+		}
+	}
+	
+	if (item.ISBN) {
+		try {
+			lookupBook(item, function () {
+				finalize(doc, url, item);
+			});
+		}
+		catch (e) {
+			Z.debug("ISBN lookup failed: " + e);
+			finalize(doc, url, item);
+		}
+	}
+	else {
+		finalize(doc, url, item);
+	}
+}
+
 function doWeb(doc, url) {
 	var myType = detectWeb(doc, url);
-	if (myType == 'case') {
+	if (myType == 'book') {
+		scrapeBook(doc, url);
+	}
+	else if (myType == 'case') {
 		scrapeCase(doc, url);
 	}
 	else {
@@ -332,6 +744,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
+				"title": "Der Schutz der äußeren Sicherheit Deutschlands durch das Strafrecht",
 				"creators": [
 					{
 						"firstName": "Nina",
@@ -339,30 +752,26 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
+				"date": "2013",
+				"issue": "125",
+				"journalAbbreviation": "ZStW",
+				"libraryCatalog": "Juris",
+				"pages": "259-298",
+				"publicationTitle": "Zeitschrift für die gesamte Strafrechtswissenschaft",
+				"url": "https://www.juris.de/perma?d=NJLU000834733",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>KrWaffKontrG, AWG, StGB</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"title": "Der Schutz der äußeren Sicherheit Deutschlands durch das Strafrecht",
-				"date": "2013",
-				"publicationTitle": "Zeitschrift für die gesamte Strafrechtswissenschaft",
-				"journalAbbreviation": "ZStW",
-				"issue": "125",
-				"pages": "259-298",
-				"libraryCatalog": "Juris"
+				"seeAlso": []
 			}
 		]
 	},
@@ -372,6 +781,7 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "journalArticle",
+				"title": "Informantenschutz und Informantenhaftung",
 				"creators": [
 					{
 						"firstName": "Michael",
@@ -384,29 +794,25 @@ var testCases = [
 						"creatorType": "author"
 					}
 				],
+				"date": "2014",
+				"journalAbbreviation": "AfP",
+				"libraryCatalog": "Juris",
+				"pages": "293-299",
+				"publicationTitle": "Zeitschrift für das gesamte Medienrecht",
+				"url": "https://www.juris.de/perma?d=NJLU000840798",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>Art 5 GG, Art 10 MRK, § 53 Abs 1 Nr 5 StPO, § 97 Abs 5 StPO, § 383 Abs 1 Nr 5 ZPO ... mehr</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"title": "Informantenschutz und Informantenhaftung",
-				"date": "2014",
-				"publicationTitle": "Archiv für Presserecht",
-				"journalAbbreviation": "AfP",
-				"pages": "293-299",
-				"libraryCatalog": "Juris"
+				"seeAlso": []
 			}
 		]
 	},
@@ -416,69 +822,27 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
+				"caseName": "BGH, 15.05.2014 - I ZB 71/13 - Deus Ex",
 				"creators": [],
+				"dateDecided": "2014-05-15",
+				"court": "BGH",
+				"docketNumber": "I ZB 71/13",
+				"extra": "jurisdiction: de\ngenre: Beschl.\narchive: juris",
+				"shortTitle": "Deus Ex",
+				"url": "https://www.juris.de/perma?d=NJRE001197493",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 101 Abs 2 S 1 Nr 3 UrhG, § 101 Abs 9 S 1 UrhG, § 91 Abs 1 S 1 ZPO</p><h3>Titel</h3><p>Urheberrechtsverletzung im Internet: Erstattungsfähigkeit der Kosten des Verfahrens gegen einen Internet-Provider auf Auskunft über die Inhaber bestimmter IP-Adressen - Deus Ex</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"court": "BGH",
-				"extra": "jurisdiction: de\ngenre: Beschl.",
-				"dateDecided": "2014-05-15",
-				"docketNumber": "I ZB 71/13",
-				"shortTitle": "Deus Ex",
-				"caseName": "BGH, 15.05.2014 - I ZB 71/13 - Deus Ex"
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.juris.de/r3/search?query=DOKNR%3ASBLU000100614",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"creators": [
-					{
-						"firstName": "Michael",
-						"lastName": "Halstenberg",
-						"creatorType": "author"
-					}
-				],
-				"notes": [
-					{
-						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 69 BauO NW, § 633 BGB, VOB B</p>"
-					}
-				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"title": "Die bauaufsichtliche Einführung der Eurocodes - ein Problem für das Vertragsrecht?",
-				"date": "2014",
-				"publicationTitle": "Baurecht",
-				"journalAbbreviation": "BauR",
-				"pages": "431-442",
-				"libraryCatalog": "Juris"
+				"seeAlso": []
 			}
 		]
 	},
@@ -488,69 +852,26 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
+				"caseName": "VG Frankfurt, 04.11.2014 - 6 L 544/14.A, 6 L 544/14.A (PKH)",
 				"creators": [],
+				"dateDecided": "2014-11-04",
+				"court": "VG Frankfurt",
+				"docketNumber": "6 L 544/14.A, 6 L 544/14.A (PKH)",
+				"extra": "jurisdiction: de\nECLI:DE:VGFRANK:2014:1104.6L544.14.A.0A\ngenre: Beschl.\narchive: juris",
+				"url": "https://www.juris.de/perma?d=NJRE001199792",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 71a Abs 1 AsylVfG 1992</p><h3>Titel</h3><p>Behandlung eines Asylantrages als Folgeantrag, der nach Ablehnung eines in einem EU-Mitgliedstaat (hier: Ungarn) gestellten Asylantrages abgelehnt worden war</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"court": "VG Frankfurt",
-				"extra": "jurisdiction: de\ngenre: Beschl.",
-				"dateDecided": "2014-11-04",
-				"docketNumber": "6 L 544/14.A, 6 L 544/14.A (PKH)",
-				"caseName": "VG Frankfurt, 04.11.2014 - 6 L 544/14.A, 6 L 544/14.A (PKH)"
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.juris.de/r3/search?query=DOKNR%3Ajzs-B2-1422A-1283-1",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"creators": [
-					{
-						"firstName": "Georg",
-						"lastName": "Lanfermann",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Silja",
-						"lastName": "Maul",
-						"creatorType": "author"
-					}
-				],
-				"notes": [],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"title": "Maßnahmenpaket der Europäischen Kommission zum Gesellschaftsrecht und Corporate Governance",
-				"date": "2014",
-				"publicationTitle": "Betriebs-Berater",
-				"journalAbbreviation": "BB",
-				"pages": "1283-1294",
-				"libraryCatalog": "Juris"
+				"seeAlso": []
 			}
 		]
 	},
@@ -560,69 +881,26 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
+				"caseName": "LG Köln, 22.10.2014 - 26 O 142/13",
 				"creators": [],
+				"dateDecided": "2014-10-22",
+				"court": "LG Köln",
+				"docketNumber": "26 O 142/13",
+				"extra": "jurisdiction: de\ngenre: Urt.\narchive: juris",
+				"url": "https://www.juris.de/perma?d=NJRE001199892",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 143 Abs 1 S 1 InsO, § 133 InsO</p><h3>Titel</h3><p>Anspruch des Insolvenzverwalters auf Rückgewähr der Leistungen nach Insolvenzanfechtung</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"court": "LG Köln",
-				"extra": "jurisdiction: de\ngenre: Urt.",
-				"dateDecided": "2014-10-22",
-				"docketNumber": "26 O 142/13",
-				"caseName": "LG Köln, 22.10.2014 - 26 O 142/13"
-			}
-		]
-	},
-	{
-		"type": "web",
-		"url": "https://www.juris.de/r3/search?query=DOKNR%3Ajzs-B2-1401A-3-1",
-		"items": [
-			{
-				"itemType": "journalArticle",
-				"creators": [
-					{
-						"firstName": "Christoph",
-						"lastName": "Thole",
-						"creatorType": "author"
-					},
-					{
-						"firstName": "Aljoscha",
-						"lastName": "Schmidberger",
-						"creatorType": "author"
-					}
-				],
-				"notes": [],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"title": "Die Insolvenzanfechtung von (überhöhten) Gehältern und Vergütungen von Geschäftsleitern und Sanierungsberatern",
-				"date": "2014",
-				"publicationTitle": "Betriebs-Berater",
-				"journalAbbreviation": "BB",
-				"pages": "3-8",
-				"libraryCatalog": "Juris"
+				"seeAlso": []
 			}
 		]
 	},
@@ -632,30 +910,27 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
+				"caseName": "BGH, 08.01.2014 - I ZR 169/12 - BearShare",
 				"creators": [],
+				"dateDecided": "2014-01-08",
+				"court": "BGH",
+				"docketNumber": "I ZR 169/12",
+				"extra": "jurisdiction: de\ngenre: Urt.\narchive: juris",
+				"shortTitle": "BearShare",
+				"url": "https://www.juris.de/perma?d=NJRE001184150",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 97 Abs 1 S 1 UrhG</p><h3>Titel</h3><p>Urheberrechtsverletzung durch Teilnahme an einer Internet-Musiktauschbörse; Haftung des Internetanschlussinhabers für Rechtsverletzungen volljähriger Familienangehöriger; tatsächliche Vermutung für eine Täterschaft des Anschlussinhabers und Umfang dessen sekundärer Darlegungslast - BearShare</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"court": "BGH",
-				"extra": "jurisdiction: de\ngenre: Urt.",
-				"dateDecided": "2014-01-08",
-				"docketNumber": "I ZR 169/12",
-				"shortTitle": "BearShare",
-				"caseName": "BGH, 08.01.2014 - I ZR 169/12 - BearShare"
+				"seeAlso": []
 			}
 		]
 	},
@@ -665,62 +940,335 @@ var testCases = [
 		"items": [
 			{
 				"itemType": "case",
+				"caseName": "EuGH, 27.03.2014 - C-314/12",
 				"creators": [],
+				"dateDecided": "2014-03-27",
+				"court": "EuGH",
+				"docketNumber": "C-314/12",
+				"extra": "jurisdiction: europa.eu\ngenre: Urt.\narchive: juris",
+				"url": "https://www.juris.de/perma?d=NJRE001178186",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
 				"notes": [
 					{
 						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>EGRL 29/2001 Art 3 Abs 2, EGRL 29/2001 Art 5 Abs 1, EGRL 29/2001 Art 5 Abs 2 Buchst b, EGRL 29/2001 Art 8 Abs 2, EGRL 29/2001 Art 8 Abs 3 ... mehr</p><h3>Titel</h3><p>Auslegung der Urheberrechtsrichtlinie auf Vorabentscheidungsersuchen eines österreichischen Gerichts: Gerichtliche Anordnung einer unbestimmten Website-Zugangssperrung gegenüber einem Anbieter von Internetzugangsdiensten wegen Urheberrechtsverletzungen</p>"
 					}
 				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
-					},
-					{
-						"title": "Fulltext PDF",
-						"mimeType": "application/pdf"
-					}
-				],
-				"court": "EuGH",
-				"extra": "jurisdiction: europa.eu\ngenre: Urt.",
-				"dateDecided": "2014-03-27",
-				"docketNumber": "C-314/12",
-				"caseName": "EuGH, 27.03.2014 - C-314/12"
+				"seeAlso": []
 			}
 		]
 	},
 	{
 		"type": "web",
-		"url": "https://www.juris.de/r3/search?query=DOKNR%3AKORE307572013",
+		"url": "https://www.juris.de/r3/document/sps-OVS-K-ERMAN-T0000",
 		"items": [
 			{
-				"itemType": "case",
-				"creators": [],
-				"notes": [
+				"itemType": "book",
+				"title": "Erman Bürgerliches Gesetzbuch Kommentar mit Nebengesetzen (AGG, BVersTG, EGBGB, ErbbauRG, ProdhaftG, VBVG, VersAusglG, WEG - teils in Auszügen) und Internationalem Privatrecht",
+				"creators": [
 					{
-						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 832 Abs 1 BGB, § 19a UrhG, § 78 Abs 1 Nr 1 UrhG, § 85 Abs 1 S 1 UrhG, § 97 UrhG</p><h3>Titel</h3><p>Urheberrechtsverletzung im Internet: Grenzen der Aufsichtspflicht von Eltern eines 13-jährigen Kindes hinsichtlich des Verbots der Teilnahme an Internet-Tauschbörsen - Morpheus</p>"
-					}
-				],
-				"tags": [],
-				"seeAlso": [],
-				"attachments": [
-					{
-						"title": "Juris Permalink",
-						"snapshot": false
+						"firstName": "Harm Peter",
+						"lastName": "Westermann",
+						"creatorType": "editor"
 					},
 					{
-						"title": "Fulltext PDF",
+						"firstName": "Barbara",
+						"lastName": "Grunewald",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "Jan",
+						"lastName": "Lieder",
+						"creatorType": "editor"
+					}
+				],
+				"date": "2027",
+				"edition": "18",
+				"libraryCatalog": "Juris",
+				"place": "Köln",
+				"publisher": "Verlag Dr. Otto Schmidt",
+				"url": "https://www.juris.de/perma?d=sps-OVS-K-ERMAN-T0000",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
 				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/samson-sdg323STAUD2026BGB0249-0254TITELSEITE",
+		"items": [
+			{
+				"itemType": "book",
+				"title": "J. von Staudingers Kommentar zum Bürgerlichen Gesetzbuch mit Einführungsgesetz und Nebengesetzen Buch 2 Recht der Schuldverhältnisse §§ 249-254 (Schadensersatzrecht)",
+				"creators": [
+					{
+						"firstName": "Clemens",
+						"lastName": "Höpfner",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Carsten",
+						"lastName": "Herresthal",
+						"creatorType": "editor"
+					}
+				],
+				"date": "2026",
+				"edition": "Neubearb. 2026",
+				"libraryCatalog": "Juris",
+				"place": "Berlin",
+				"publisher": "Otto Schmidt / De Gruyter Verlag OHG",
+				"url": "https://www.juris.de/perma?d=samson-sdg323STAUD2026BGB0249-0254TITELSEITE",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/jpr-NLBG000001122",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Zulässigkeit eines digitalen Vertragsdokumenten-Generators: Kein Verstoß gegen RDG",
+				"creators": [
+					{
+						"firstName": "Hans Christian",
+						"lastName": "Schwenker",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Herbert",
+						"lastName": "Geisler",
+						"creatorType": "editor"
+					}
+				],
+				"date": "2022-01-28",
+				"extra": "Anmerkung zu: BGH 1. Zivilsenat, Urteil vom 09.09.2021 - I ZR 113/20",
+				"issue": "2/2022",
+				"journalAbbreviation": "jurisPR-BGHZivilR",
+				"libraryCatalog": "Juris",
+				"pages": "Anm. 5",
+				"publicationTitle": "jurisPR-BGHZivilR",
+				"url": "https://www.juris.de/perma?d=jpr-NLBG000001122",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [
+					{
+						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 1 RDG, § 3 RDG, § 2 RDG, § 5 RDG</p>"
+					}
+				],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/jzs-WuM-2026-11-001-649",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Bitte recht freundlich",
+				"creators": [
+					{
+						"firstName": "David",
+						"lastName": "Lang",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026",
+				"journalAbbreviation": "WuM",
+				"libraryCatalog": "Juris",
+				"pages": "649-657",
+				"publicationTitle": "Wohnungswirtschaft & Mietrecht",
+				"url": "https://www.juris.de/perma?d=jzs-WuM-2026-11-001-649",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/jzs-WM-2023-39-005-1839",
+		"items": [
+			{
+				"itemType": "case",
+				"caseName": "BGH, 20.07.2023 - III ZR 267/20",
+				"creators": [],
+				"dateDecided": "2023-07-20",
 				"court": "BGH",
+				"docketNumber": "III ZR 267/20",
 				"extra": "jurisdiction: de\ngenre: Urt.",
-				"dateDecided": "2012-11-15",
-				"docketNumber": "I ZR 74/12",
-				"shortTitle": "Morpheus",
-				"caseName": "BGH, 15.11.2012 - I ZR 74/12 - Morpheus"
+				"firstPage": "1839",
+				"reporter": "WM",
+				"reporterVolume": "2023",
+				"url": "https://www.juris.de/perma?d=jzs-WM-2023-39-005-1839",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [
+					{
+						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 826 BGB, § 823 BGB, § 6 EG-FGV, § 27 EG-FGV, Verordnung (EG) Nr. 715/2007 Art. 5</p>"
+					}
+				],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/jpr-NLBG000014026",
+		"items": [
+			{
+				"itemType": "journalArticle",
+				"title": "Zwangsmaßnahmen des Jugendamtes: Amtspflichten, Verschulden der Mitarbeiter, rechtmäßiges Alternativverhalten, zumutbarer Primärrechtsschutz",
+				"creators": [
+					{
+						"firstName": "Peter",
+						"lastName": "Itzel",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "Markus",
+						"lastName": "Würdinger",
+						"creatorType": "editor"
+					}
+				],
+				"date": "2026-11-27",
+				"extra": "Anmerkung zu: BGH 3. Zivilsenat, Urteil vom 08.10.2026 - III ZR 34/25",
+				"issue": "24/2026",
+				"journalAbbreviation": "jurisPR-BGHZivilR",
+				"libraryCatalog": "Juris",
+				"pages": "Anm. 2",
+				"publicationTitle": "jurisPR-BGHZivilR",
+				"url": "https://www.juris.de/perma?d=jpr-NLBG000014026",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [
+					{
+						"note": "<h2>Additional Metadata</h2><h3>Normen</h3><p>§ 42 SGB 8, § 8a SGB 8, § 839 BGB</p>"
+					}
+				],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/sps-OVS-K-ERMAN-D0776.0021",
+		"items": [
+			{
+				"itemType": "encyclopediaArticle",
+				"title": "§ 433 Vertragstypische Pflichten beim Kaufvertrag",
+				"creators": [
+					{
+						"firstName": "",
+						"lastName": "Grunewald",
+						"creatorType": "author"
+					}
+				],
+				"date": "2026",
+				"edition": "18",
+				"encyclopediaTitle": "Erman, BGB, Kommentar mit Nebengesetzen (AGG, BeurkG, BVersTG, EGBGB, ErbbauRG, ProdhaftG, VBVG, VersAusglG, WEG und Internationalem Recht)",
+				"libraryCatalog": "Juris",
+				"publisher": "Verlag Dr. Otto Schmidt",
+				"url": "https://www.juris.de/perma?d=sps-OVS-K-ERMAN-D0776.0021",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
+			}
+		]
+	},
+	{
+		"type": "web",
+		"url": "https://www.juris.de/r3/document/samson-CFMHBDSR6D0020030903",
+		"items": [
+			{
+				"itemType": "bookSection",
+				"title": "Europäisierung des Strafrechts",
+				"creators": [
+					{
+						"firstName": "",
+						"lastName": "Esser",
+						"creatorType": "author"
+					},
+					{
+						"firstName": "",
+						"lastName": "Hilgendorf",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "",
+						"lastName": "Kudlich",
+						"creatorType": "editor"
+					},
+					{
+						"firstName": "",
+						"lastName": "Valerius",
+						"creatorType": "editor"
+					}
+				],
+				"date": "2022",
+				"edition": "1",
+				"bookTitle": "Hilgendorf/Kudlich/Valerius, Handbuch des Strafrechts",
+				"libraryCatalog": "Juris",
+				"place": "Heidelberg",
+				"publisher": "C.F. Müller GmbH",
+				"url": "https://www.juris.de/perma?d=samson-CFMHBDSR6D0020030903",
+				"attachments": [
+					{
+						"title": "Full Text PDF",
+						"mimeType": "application/pdf"
+					}
+				],
+				"tags": [],
+				"notes": [],
+				"seeAlso": []
 			}
 		]
 	}
