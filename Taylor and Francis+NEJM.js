@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-04 17:14:59"
+	"lastUpdated": "2026-12-22 04:18:14"
 }
 
 /*
@@ -118,11 +118,16 @@ async function scrape(doc, url = doc.location.href) {
 			break;
 		}
 		catch (e) {
-			if (i == 2) {
-				throw e;
-			}
 			Zotero.debug(e);
 		}
+	}
+
+	// If the export is blocked (a 403, or a challenge page instead of a
+	// citation), fall back to looking up the DOI
+	if (!/^\s*@\w+\s*\{/.test(bibtexText || '') || !/^TY\s+-/m.test(risText || '')) {
+		Zotero.debug("Citation export unavailable; falling back to DOI lookup");
+		await scrapeDOI(doc, url, doi);
+		return;
 	}
 
 	// Z.debug(bibtexText)
@@ -170,8 +175,8 @@ async function scrape(doc, url = doc.location.href) {
 	if (!item.title) item.title = "<no title>";	// RIS title can be even worse, it actually says "null"
 	if (risItem.date) item.date = risItem.date; // More complete
 	if (item.date && /^\d{4}$/.test(item.date)) {
-		// Use full date from HTML
-		item.date = ZU.strToISO(text(doc, 'span[property="datePublished"]'));
+		// Use full date from HTML, keeping the year if there is none
+		item.date = ZU.strToISO(text(doc, 'span[property="datePublished"]')) || item.date;
 	}
 	if (item.pages) {
 		item.pages = item.pages.replace('–', '-');
@@ -195,8 +200,44 @@ async function scrape(doc, url = doc.location.href) {
 		item.creators = risItem.creators;
 	}
 
+	addPageData(doc, url, doi, item);
+	item.complete();
+}
+
+
+async function scrapeDOI(doc, url, doi) {
+	let translate = Zotero.loadTranslator('search');
+	translate.setTranslator('b28d0d42-8549-4c6d-83fc-8382874a5cb9'); // DOI Content Negotiation
+	translate.setSearch({ DOI: doi });
+	translate.setHandler('itemDone', (obj, item) => {
+		item.libraryCatalog = 'Taylor and Francis+NEJM';
+		// Crossref lists the journal's editor on some NEJM articles
+		if (item.creators.some(c => c.creatorType == 'author')) {
+			item.creators = item.creators.filter(c => c.creatorType == 'author');
+		}
+		// Crossref often has only month and year
+		item.date = ZU.strToISO(item.date) || item.date;
+		if (!/^\d{4}-\d{2}-\d{2}/.test(item.date)) {
+			item.date = ZU.strToISO(attr(doc, 'meta[name="dc.Date"]', 'content')) || item.date;
+		}
+		// Crossref usually has no abstract for T&F
+		if (!item.abstractNote) {
+			item.abstractNote = Array.from(doc.querySelectorAll('.hlFld-Abstract p'))
+				.map(p => ZU.trimInternal(p.textContent))
+				.join(' ');
+		}
+		addPageData(doc, url, doi, item);
+		item.complete();
+	});
+	await translate.translate();
+}
+
+
+function addPageData(doc, url, doi, item) {
+	var baseUrl = url.match(/https?:\/\/[^/]+/)[0];
+
 	var subtitle = text(doc, 'h1 + .sub-title > h2');
-	if (subtitle && !item.title.toLowerCase().includes(subtitle.toLowerCase())) {
+	if (subtitle && item.title && !item.title.toLowerCase().includes(subtitle.toLowerCase())) {
 		item.title = item.title.replace(/:$/, '') + ': ' + subtitle;
 	}
 
@@ -221,8 +262,6 @@ async function scrape(doc, url = doc.location.href) {
 			mimeType: 'application/pdf'
 		}];
 	}
-
-	item.complete();
 }
 
 /** BEGIN TEST CASES **/
