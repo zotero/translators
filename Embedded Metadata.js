@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-11-24 15:37:44"
+	"lastUpdated": "2026-12-28 03:52:43"
 }
 
 /*
@@ -544,7 +544,7 @@ function addHighwireMetadata(doc, newItem, hwType) {
 		newItem.attachments.push({ document: doc, title: "Snapshot" });
 	}
 
-	// store PMID in Extra and as a link attachment
+	// store PMID in Extra
 	// e.g. http://www.sciencemag.org/content/332/6032/977.full
 	var PMID = getContentText(doc, 'citation_pmid');
 	if (PMID) {
@@ -552,13 +552,6 @@ function addHighwireMetadata(doc, newItem, hwType) {
 		else newItem.extra = '';
 
 		newItem.extra += 'PMID: ' + PMID;
-
-		newItem.attachments.push({
-			title: "PubMed entry",
-			url: "http://www.ncbi.nlm.nih.gov/pubmed/" + PMID,
-			mimeType: "text/html",
-			snapshot: false
-		});
 	}
 
 	// Other last chances

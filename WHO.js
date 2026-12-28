@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 12,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-12-06 12:21:28"
+	"lastUpdated": "2026-12-28 03:56:56"
 }
 
 /*
@@ -204,7 +204,7 @@ var testCases = [
 					{
 						"lastName": "World Health Organization",
 						"creatorType": "author",
-						"fieldMode": true
+						"fieldMode": 1
 					}
 				],
 				"date": "2003",
@@ -311,11 +311,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [
@@ -339,7 +334,7 @@ var testCases = [
 					{
 						"lastName": "Всемирная организация здравоохранения",
 						"creatorType": "author",
-						"fieldMode": true
+						"fieldMode": 1
 					}
 				],
 				"date": "2018",

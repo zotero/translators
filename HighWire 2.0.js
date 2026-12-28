@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-06-13 22:14:27"
+	"lastUpdated": "2026-12-28 03:52:43"
 }
 
 /*
@@ -335,7 +335,7 @@ function addEmbMeta(doc, url) {
 
 		if (item.notes) item.notes = [];
 		
-		// try to get PubMed ID and link if we don't already have it from EM
+		// try to get the PMID if we don't already have it from EM
 		var pmDiv;
 		if ((!item.extra || item.extra.search(/\bPMID:/) == -1)
 			&& (pmDiv = doc.getElementById('cb-art-pm'))) {
@@ -347,13 +347,6 @@ function addEmbMeta(doc, url) {
 				else item.extra = '';
 				
 				item.extra += 'PMID: ' + pmId[1];
-				
-				item.attachments.push({
-					title: "PubMed entry",
-					url: "http://www.ncbi.nlm.nih.gov/pubmed/" + pmId[1],
-					mimeType: "text/html",
-					snapshot: false
-				});
 			}
 		}
 		
@@ -679,11 +672,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [],
@@ -777,11 +765,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [
@@ -854,11 +837,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [],
@@ -918,11 +896,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [],
@@ -987,11 +960,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [],
@@ -1081,11 +1049,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [
@@ -1211,11 +1174,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [
