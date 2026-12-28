@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 12,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2022-12-06 12:21:28"
+	"lastUpdated": "2026-12-28 03:52:43"
 }
 
 /*
@@ -311,11 +311,6 @@ var testCases = [
 					{
 						"title": "Snapshot",
 						"mimeType": "text/html"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					}
 				],
 				"tags": [

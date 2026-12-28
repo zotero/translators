@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2017-06-06 22:03:36"
+	"lastUpdated": "2026-12-28 03:52:43"
 }
 
 /*
@@ -383,11 +383,6 @@ var testCases = [
 						"title": "Snapshot"
 					},
 					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
-					},
-					{
 						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
@@ -440,11 +435,6 @@ var testCases = [
 						"title": "Snapshot"
 					},
 					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
-					},
-					{
 						"title": "Full Text PDF",
 						"mimeType": "application/pdf"
 					}
@@ -490,11 +480,6 @@ var testCases = [
 				"attachments": [
 					{
 						"title": "Snapshot"
-					},
-					{
-						"title": "PubMed entry",
-						"mimeType": "text/html",
-						"snapshot": false
 					},
 					{
 						"title": "Full Text PDF",
