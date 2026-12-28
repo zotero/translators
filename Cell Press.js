@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-28 03:52:43"
+	"lastUpdated": "2026-12-28 03:56:56"
 }
 
 /*
@@ -40,11 +40,12 @@
 function detectWeb(doc, url) {
 	if (ZU.xpathText(doc, '//meta[@name="citation_journal_title"]/@content')) {
 		return 'journalArticle';
-	} else if (url.indexOf('doSearch?') != -1 &&
-		ZU.xpath(doc, '//form[contains(@id, "Search")]\
-			//a[contains(@href, "abstract") or contains(@href, "fulltext")]') ) {
+	}
+	if (url.includes('doSearch?')
+		&& ZU.xpath(doc, '//form[contains(@id, "Search")]//a[contains(@href, "abstract") or contains(@href, "fulltext")]')) {
 		return 'multiple';
 	}
+	return false;
 }
 
 function scrape(doc, url) {
@@ -57,8 +58,7 @@ function scrape(doc, url) {
 		//occasionally creators are not supplied,
 		//but we can get them from the page
 		if (!item.creators.length) {
-			var creators = ZU.xpath(doc, '//div[@id="article_meta"]\
-								//p[./a[starts-with(@href,"mailto:")]]/strong');
+			var creators = ZU.xpath(doc, '//div[@id="article_meta"]//p[./a[starts-with(@href,"mailto:")]]/strong');
 			for (var i=0, n=creators.length; i<n; i++) {
 				item.creators.push(
 					ZU.cleanAuthor(creators[i].textContent, 'author'));
@@ -83,15 +83,14 @@ function scrape(doc, url) {
 			item.url = "http://www.cell.com" + item.url;
 		}
 
-		var abstractDiv = doc.getElementById('main_fulltext_content');
-		var abstract = ZU.xpathText(doc, '//div[contains(@class, "abstract")]/div[contains(@class, "content")]/p')
-			item.abstractNote = abstract;
+		var abstract = ZU.xpathText(doc, '//div[contains(@class, "abstract")]/div[contains(@class, "content")]/p');
+		item.abstractNote = abstract;
 
 		//fetch direct PDF link (ScienceDirect)
 		var pdfUrl;
-		for (var i=0, n=item.attachments.length; i<n; i++) {
-			if (item.attachments[i].mimeType &&
-				item.attachments[i].mimeType == 'application/pdf') {
+		for (let i = 0, n = item.attachments.length; i < n; i++) {
+			if (item.attachments[i].mimeType
+				&& item.attachments[i].mimeType == 'application/pdf') {
 				pdfUrl = item.attachments[i].url;
 				//delete attachment
 				item.attachments.splice(i,1);
@@ -108,8 +107,7 @@ function scrape(doc, url) {
 						pdfUrl = m[1];
 					}
 				} else if (text.indexOf('onload="javascript:trackPDFDownload();"') != -1) {
-					pdfUrl += (pdfUrl.indexOf('?') != -1 ? '&' : '?') +
-								'intermediate=true';
+					pdfUrl += (pdfUrl.includes('?') ? '&' : '?') + 'intermediate=true';
 				}
 				
 				item.attachments.push({
@@ -118,10 +116,10 @@ function scrape(doc, url) {
 					mimeType: 'application/pdf'
 				});
 				
-				finalize(item, doc, url, pdfUrl);
+				finalize(item, doc, url);
 			});
 		} else {
-			finalize(item, doc, url, pdfUrl);
+			finalize(item, doc, url);
 		}
 	});
 
@@ -131,14 +129,14 @@ function scrape(doc, url) {
 //mimetype map for supplementary attachments
 //intentionally excluding potentially large files like videos and zip files
 var suppTypeMap = {
-	'pdf': 'application/pdf',
-	'doc': 'application/msword',
-	'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-	'xls': 'application/vnd.ms-excel',
-	'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+	pdf: 'application/pdf',
+	doc: 'application/msword',
+	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	xls: 'application/vnd.ms-excel',
+	xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 };
 
-function finalize(item, doc, url, pdfUrl) {
+function finalize(item, doc, url) {
 	if (Z.getHiddenPref && Z.getHiddenPref('attachSupplementary')) {
 		try {
 			//check if there is supplementary data
@@ -149,12 +147,16 @@ function finalize(item, doc, url, pdfUrl) {
 				suppLink = ZU.xpath(tabs, './/a[@href="#suppinfo"]')[0];
 				if (suppLink) {
 					//construct a link to the standard view of supp. data
-					suppLink = url.replace(/[^\/]+(?=\/[^\/]*$)/, 'supplemental')
+					suppLink = url.replace(/[^/]+(?=\/[^/]*$)/, 'supplemental')
 						.replace(/[?#].*/, '');
 				}
-			} else if (tabs = doc.getElementById('article_options')) {
-				//standard view
-				suppLink = ZU.xpathText(tabs, './/a[text()="Supplemental Data"]/@href');
+			}
+			else {
+				// standard view
+				let options = doc.getElementById('article_options');
+				if (options) {
+					suppLink = ZU.xpathText(options, './/a[text()="Supplemental Data"]/@href');
+				}
 			}
 			if (suppLink) {
 				if (Z.getHiddenPref('supplementaryAsLink')) {
@@ -208,19 +210,18 @@ function finalize(item, doc, url, pdfUrl) {
 
 function doWeb(doc, url) {
 	if (detectWeb(doc, url) == 'multiple') {
-		var res = ZU.xpath(doc,'//form[contains(@id, "Search")]\
-									//div[@class="article-details"]');
-		var url, items = new Object();
+		var res = ZU.xpath(doc, '//form[contains(@id, "Search")]//div[@class="article-details"]');
+		var items = {};
 		for (var i=0, n=res.length; i<n; i++) {
-			url = ZU.xpathText(res[i], './h2/a/@href');
-			if (url) {
-				items[url] = ZU.xpathText(res[i], './h2/a');
+			let articleURL = ZU.xpathText(res[i], './h2/a/@href');
+			if (articleURL) {
+				items[articleURL] = ZU.xpathText(res[i], './h2/a');
 			}
 		}
 		Zotero.selectItems(items, function(selectedItems) {
-			if (!selectedItems) return true;
+			if (!selectedItems) return;
 
-			var urls = new Array();
+			var urls = [];
 			for (var i in selectedItems) {
 				urls.push(i);
 			}

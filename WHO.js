@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 12,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-12-28 03:52:43"
+	"lastUpdated": "2026-12-28 03:56:56"
 }
 
 /*
@@ -204,7 +204,7 @@ var testCases = [
 					{
 						"lastName": "World Health Organization",
 						"creatorType": "author",
-						"fieldMode": true
+						"fieldMode": 1
 					}
 				],
 				"date": "2003",
@@ -334,7 +334,7 @@ var testCases = [
 					{
 						"lastName": "Всемирная организация здравоохранения",
 						"creatorType": "author",
-						"fieldMode": true
+						"fieldMode": 1
 					}
 				],
 				"date": "2018",
