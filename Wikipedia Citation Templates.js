@@ -11,7 +11,7 @@
 	},
 	"inRepository": true,
 	"translatorType": 2,
-	"lastUpdated": "2023-11-05 21:29:00"
+	"lastUpdated": "2026-12-29 10:37:20"
 }
 
 /*
@@ -187,15 +187,15 @@ function doExport() {
 					}
 				}
 				
-				// interviewers
-				if (interviewers.length) {
-					properties.interviewer = formatAuthors([interviewers.shift()]);
-					if (interviewers.length) properties.cointerviewers = formatAuthors(interviewers);
-				}
-				// translators
-				if (translators.length) {
-					properties.cointerviewers = (properties.cointerviewers ? properties.cointerviewers + ", " : "");
-					properties.cointerviewers += formatAuthors(translators);
+				// Cite interview numbers each role independently.
+				for (let group of [interviewers, translators]) {
+					let n = 0;
+					for (let { creatorType, lastName, firstName } of group) {
+						if (!lastName && !firstName) continue;
+						n++;
+						properties[`${creatorType}-last${n}`] = lastName || firstName;
+						if (lastName && firstName) properties[`${creatorType}-first${n}`] = firstName;
+					}
 				}
 				// interviewees
 				if (item.creators.length) {
