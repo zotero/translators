@@ -45,22 +45,15 @@ export async function ensureConnectorBuild({ rebuild = false } = {}) {
 	};
 
 	if (existsSync(path.join(CONNECTORS_DIR, '.git'))) {
-		execSync('git config url."https://".insteadOf git://', execOpts);
 		execSync('git pull', execOpts);
-		execSync('git submodule update', execOpts);
-		execSync('git -C src/zotero/ submodule update -- resource/schema/global', execOpts);
-		execSync('git -C src/zotero submodule update -- resource/SingleFile', execOpts);
-		execSync('npm ci', execOpts);
 	}
 	else {
 		execSync(`git clone https://github.com/zotero/zotero-connectors.git --depth 1 "${CONNECTORS_DIR}"`,
 			{ cwd: CI_DIR, stdio: 'inherit', env: { ...process.env, ...CONNECTOR_BUILD_ENV } });
-		execSync('git config url."https://".insteadOf git://', execOpts);
-		execSync('git submodule update --init --depth 1', execOpts);
-		execSync('git -C src/zotero submodule update --init --depth 1 -- resource/schema/global', execOpts);
-		execSync('git -C src/zotero submodule update --init --depth 1 -- resource/SingleFile', execOpts);
-		execSync('npm ci', execOpts);
 	}
+	execSync('git submodule update --init --depth 1', execOpts);
+	execSync('git -C src/utilities submodule update --init --depth 1 -- resource/schema/global', execOpts);
+	execSync('npm ci', execOpts);
 
 	execSync('./build.sh -p b -d', execOpts);
 

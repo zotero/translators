@@ -12,21 +12,13 @@ mkdir -p connectors
 cd connectors
 
 if [ -d .git ]; then
-	# Temp fix for connectors/src/zotero/resource/schema/global submodule fetch failing
-	git config url."https://".insteadOf git://
 	git pull
-	git submodule update
-	git -C src/zotero/ submodule update -- resource/schema/global
-	git -C src/zotero submodule update -- resource/SingleFile
-	npm ci
 else
 	git clone https://github.com/zotero/zotero-connectors.git --depth 1 .
-	git config url."https://".insteadOf git://
-	git submodule update --init --depth 1
-	git -C src/zotero submodule update --init --depth 1 -- resource/schema/global
-	git -C src/zotero submodule update --init --depth 1 -- resource/SingleFile
-	npm ci
 fi
+git submodule update --init --depth 1
+git -C src/utilities submodule update --init --depth 1 -- resource/schema/global
+npm ci
 
 # Read constants from the shared JS constants file
 export CHROME_EXTENSION_KEY=$(node -e "import('$ROOT_DIR/constants.mjs').then(m => process.stdout.write(m.CHROME_EXTENSION_KEY))")
@@ -41,6 +33,12 @@ if [ $# -gt 0 ]; then
 	translators="$*"
 else
 	translators="$(get_translators_to_check)"
+	# An empty list makes the dependency regexp match every translator.
+	# Exercise the connector with a local import when only tooling changed.
+	if [ -z "$translators" ]; then
+		echo "No changed translators. Testing the connector with the Bookmarks import."
+		translators="Bookmarks.js"
+	fi
 fi
 
 node browser-test.mjs "$translators"
